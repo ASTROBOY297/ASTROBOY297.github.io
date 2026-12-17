@@ -157,6 +157,37 @@
   @media (prefers-reduced-motion: reduce) {
     #fxFlash.go, #fxBanner .big, #fxBanner .particle, .card.fx-flip { animation-duration: .01s; }
   }
+
+  /* ---------- 結果モーダル小窓（単発・通常10連のみ） ---------- */
+  #resultModal { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 14px; }
+  #resultModal.open { display: flex; }
+  #resultModal .backdrop { position: absolute; inset: 0; background: rgba(3,6,12,.78); backdrop-filter: blur(3px); }
+  #resultModal .window {
+    position: relative; width: min(680px, 100%); max-height: calc(100dvh - 28px);
+    display: flex; flex-direction: column; background: var(--panel);
+    border: 1px solid var(--accent); border-radius: 18px;
+    box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 28px rgba(240,180,41,.18);
+    animation: modalIn .28s cubic-bezier(.2,1.3,.4,1) both; overflow: hidden;
+  }
+  @keyframes modalIn { 0%{transform:translateY(18px) scale(.96);opacity:0} 100%{transform:none;opacity:1} }
+  #resultModal .modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px 10px; border-bottom:1px solid var(--border); }
+  #resultModal .modal-head h2 { margin:0; font-size:18px; }
+  #btnModalX { appearance:none; border:1px solid var(--border); background:var(--panel2); color:var(--text); width:38px; height:38px; border-radius:50%; font-size:20px; line-height:1; cursor:pointer; flex:0 0 auto; }
+  #modalResult { overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 16px; }
+  #resultModal .modal-foot { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px 16px 16px; border-top:1px solid var(--border); background:var(--panel); }
+  #resultModal .modal-foot button { appearance:none; border:0; border-radius:12px; padding:14px 10px; font-size:16px; font-weight:800; cursor:pointer; }
+  #btnModalAgain { background:linear-gradient(135deg,#ffd75e,var(--accent)); color:#111; }
+  #btnModalAgain small { display:block; font-size:11px; font-weight:700; opacity:.85; margin-top:2px; }
+  #btnModalClose { background:var(--panel2); color:var(--text); border:1px solid var(--border) !important; }
+  #resultModal .modal-foot button:disabled { opacity:.55; cursor:default; }
+  body.modal-open { overflow:hidden; }
+  @media (max-width:480px) {
+    #resultModal { padding:10px; align-items:center; }
+    #resultModal .window { max-height:calc(100dvh - 20px); border-radius:16px; }
+    #modalResult { padding:12px; }
+    #modalResult .grid { grid-template-columns:repeat(2,1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) { #resultModal .window { animation-duration:.01s; } }
 </style>
 </head>
 <body>
@@ -197,7 +228,7 @@
 
   <section class="panel" aria-label="結果">
     <h2>結果</h2>
-    <div id="resultArea"><p class="empty">まだ引いていません。上のボタンからどうぞ。</p></div>
+    <div id="resultArea"><p class="empty">単発・10連の結果は小窓に表示されます。10連×5回運試しの結果はここに表示されます。</p></div>
   </section>
 
   <section class="panel" aria-label="累計">
@@ -223,6 +254,21 @@
   </section>
 </div>
 
+
+<div id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+  <div class="backdrop" id="modalBackdrop"></div>
+  <div class="window">
+    <div class="modal-head">
+      <h2 id="modalTitle">ガチャ結果</h2>
+      <button type="button" id="btnModalX" aria-label="閉じる">×</button>
+    </div>
+    <div id="modalResult"></div>
+    <div class="modal-foot">
+      <button type="button" id="btnModalAgain">もう一度引く<small id="modalAgainCost"></small></button>
+      <button type="button" id="btnModalClose">閉じる</button>
+    </div>
+  </div>
+</div>
 
 <div id="fxFlash" aria-hidden="true"></div>
 <div id="fxBanner" aria-hidden="true"></div>
@@ -569,7 +615,7 @@ function countByKey(groups) {
   return { counts: counts, bodies: bodies };
 }
 
-function renderResults(outcome, heading, animate) {
+function renderResults(outcome, heading, animate, targetId) {
   var agg = countByKey(outcome.groups);
   var parts = [];
   Object.keys(CATEGORY_LABELS).forEach(function (key) {
@@ -595,7 +641,7 @@ function renderResults(outcome, heading, animate) {
     });
     html += "</div>";
   });
-  el("resultArea").innerHTML = html;
+  el(targetId || "resultArea").innerHTML = html;
 }
 
 function renderLuck(outcome) {
@@ -641,7 +687,7 @@ function fxClearTimers() {
 function fxLater(fn, ms) { fxTimers.push(setTimeout(fn, ms)); }
 
 function fxSetButtons(disabled) {
-  ["btnSingle", "btnTen", "btnLuck"].forEach(function (id) { el(id).disabled = disabled; });
+  ["btnSingle", "btnTen", "btnLuck", "btnModalAgain"].forEach(function (id) { el(id).disabled = disabled; });
 }
 
 function fxFlash(rainbow) {
@@ -699,7 +745,7 @@ function fxFinish() {
   el("fxBanner").className = "";
   el("fxBanner").innerHTML = "";
   el("fxHud").classList.remove("show");
-  document.querySelectorAll("#resultArea .card.fx-hidden").forEach(function (c) {
+  document.querySelectorAll("#modalResult .card.fx-hidden").forEach(function (c) {
     c.classList.remove("fx-hidden");
   });
   fxSetButtons(false);
@@ -707,7 +753,7 @@ function fxFinish() {
 
 // 結果カードを1枚ずつめくって開く。SSRは金色、ピックアップSSRは虹色の確定演出。
 function fxReveal(outcome) {
-  var cards = Array.prototype.slice.call(document.querySelectorAll("#resultArea .card"));
+  var cards = Array.prototype.slice.call(document.querySelectorAll("#modalResult .card"));
   var flat = [];
   outcome.groups.forEach(function (g) { g.results.forEach(function (r) { flat.push(r); }); });
   var hasPickupSSR = flat.some(function (r) { return r.rarity === "SSR" && r.pickup; });
@@ -742,7 +788,7 @@ function fxReveal(outcome) {
 }
 
 el("btnSkip").addEventListener("click", function () {
-  document.querySelectorAll("#resultArea .card").forEach(function (c) {
+  document.querySelectorAll("#modalResult .card").forEach(function (c) {
     c.classList.remove("fx-hidden");
     if (c.getAttribute("data-rarity") === "SSR") {
       c.classList.add(c.getAttribute("data-pickup") === "1" ? "fx-pickup-ssr" : "fx-ssr");
@@ -762,18 +808,58 @@ document.querySelectorAll(".tab").forEach(function (tab) {
   });
 });
 
-el("btnSingle").addEventListener("click", function () {
-  var outcome = doSingle();
-  renderResults(outcome, GACHAS[current].name + "・単発", true);
-  refresh();
-  fxReveal(outcome);
-});
+/* ---------- 結果モーダル（単発・通常10連のみ。運試し一括は対象外） ---------- */
+var modalMode = "single";
 
-el("btnTen").addEventListener("click", function () {
-  var outcome = doTen();
-  renderResults(outcome, GACHAS[current].name + "・10連", true);
+function modalAgainLabel() {
+  if (modalMode === "single") return "龍石 5";
+  var info = nextTenInfo(current, benefitState[current]);
+  return info.free ? "無料（特典）" : "龍石 " + info.cost + (info.guaranteedPickup ? "・10体目ピックアップSSR確定" : "");
+}
+
+function openResultModal(mode, outcome, heading) {
+  modalMode = mode;
+  el("modalTitle").textContent = heading;
+  renderResults(outcome, heading, true, "modalResult");
+  el("modalResult").scrollTop = 0;
+  var modal = el("resultModal");
+  modal.hidden = false;
+  modal.classList.add("open");
+  document.body.classList.add("modal-open");
   refresh();
+  el("modalAgainCost").textContent = modalAgainLabel();
   fxReveal(outcome);
+}
+
+function closeResultModal() {
+  if (fxAnimating) fxFinish();
+  var modal = el("resultModal");
+  modal.classList.remove("open");
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+}
+
+function pullSingleToModal() {
+  var outcome = doSingle();
+  openResultModal("single", outcome, GACHAS[current].name + "・単発");
+}
+
+function pullTenToModal() {
+  var outcome = doTen();
+  openResultModal("ten", outcome, GACHAS[current].name + "・10連");
+}
+
+el("btnSingle").addEventListener("click", pullSingleToModal);
+el("btnTen").addEventListener("click", pullTenToModal);
+el("btnModalAgain").addEventListener("click", function () {
+  if (fxAnimating) return;
+  if (modalMode === "ten") pullTenToModal(); else pullSingleToModal();
+});
+el("btnModalClose").addEventListener("click", closeResultModal);
+el("btnModalX").addEventListener("click", closeResultModal);
+el("modalBackdrop").addEventListener("click", closeResultModal);
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && el("resultModal").classList.contains("open")) closeResultModal();
 });
 
 el("btnLuck").addEventListener("click", function () {
@@ -791,7 +877,8 @@ el("btnReset").addEventListener("click", function () {
     normal: { cycle: 0 }
   };
   el("luckPanel").hidden = true;
-  el("resultArea").innerHTML = '<p class="empty">まだ引いていません。上のボタンからどうぞ。</p>';
+  closeResultModal();
+  el("resultArea").innerHTML = '<p class="empty">単発・10連の結果は小窓に表示されます。10連×5回運試しの結果はここに表示されます。</p>';
   refresh();
 });
 
