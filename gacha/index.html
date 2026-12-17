@@ -105,6 +105,58 @@
   .note { color: var(--muted); font-size: 12.5px; }
   .note li { margin-left: 1.2em; }
   .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* ---------- 演出アニメーション（単発・通常10連のみ） ---------- */
+  #fxFlash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 60; }
+  #fxFlash.go { animation: fxFlash .45s ease-out; }
+  #fxFlash.rainbow { background: linear-gradient(120deg,#ff5f6d,#ffc371,#f9f871,#6bffb8,#4fc3f7,#b388ff,#ff5f6d); }
+  @keyframes fxFlash { 0%{opacity:0} 18%{opacity:.92} 100%{opacity:0} }
+  #fxBanner {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 61; overflow: hidden;
+  }
+  #fxBanner.show { display: flex; }
+  #fxBanner .big {
+    font-size: clamp(56px, 16vw, 120px); font-weight: 900; letter-spacing: .04em; color: #ffd75e;
+    text-shadow: 0 0 18px rgba(240,180,41,.95), 0 0 60px rgba(240,180,41,.6), 0 4px 0 #7a5500;
+    animation: fxPop .8s cubic-bezier(.2,1.6,.4,1) both;
+  }
+  #fxBanner.rainbow .big {
+    background: linear-gradient(90deg,#ff5f6d,#ffc371,#f9f871,#6bffb8,#4fc3f7,#b388ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: none; filter: drop-shadow(0 0 22px rgba(255,255,255,.55));
+  }
+  @keyframes fxPop { 0%{transform:scale(.3) rotate(-6deg);opacity:0} 45%{transform:scale(1.15) rotate(2deg);opacity:1} 100%{transform:scale(1);opacity:1} }
+  #fxBanner .particle { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: #ffd75e; box-shadow: 0 0 12px #f0b429; animation: fxParticle .95s ease-out both; }
+  @keyframes fxParticle { 0%{transform:translate(0,0) scale(1);opacity:1} 100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0} }
+  #fxHud {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(16px);
+    background: rgba(13,17,23,.92); border: 1px solid var(--accent); color: var(--text);
+    border-radius: 999px; padding: 10px 18px; font-weight: 800; font-size: 16px; z-index: 62;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  #fxHud.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #fxHud .minus { color: #ff7b72; }
+  #btnSkip {
+    position: fixed; right: 16px; bottom: 22px; z-index: 63; display: none;
+    appearance: none; border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+    border-radius: 999px; padding: 12px 20px; font-size: 15px; font-weight: 800; cursor: pointer;
+  }
+  #btnSkip.show { display: block; }
+  .card.fx-hidden { visibility: hidden; }
+  .card.fx-flip { animation: fxFlip .5s cubic-bezier(.2,.9,.3,1.2) both; transform-origin: center; }
+  @keyframes fxFlip {
+    0% { transform: perspective(600px) rotateY(90deg) scale(.85); opacity: 0; }
+    60% { transform: perspective(600px) rotateY(-12deg) scale(1.04); opacity: 1; }
+    100% { transform: perspective(600px) rotateY(0) scale(1); opacity: 1; }
+  }
+  .card.fx-ssr { box-shadow: 0 0 0 1px #f0b429, 0 0 22px rgba(240,180,41,.55); }
+  .card.fx-pickup-ssr { box-shadow: 0 0 0 2px #ff8ad8, 0 0 26px rgba(179,136,255,.75); }
+  button.act:disabled { opacity: .55; cursor: default; }
+  @media (prefers-reduced-motion: reduce) {
+    #fxFlash.go, #fxBanner .big, #fxBanner .particle, .card.fx-flip { animation-duration: .01s; }
+  }
 </style>
 </head>
 <body>
@@ -171,6 +223,11 @@
   </section>
 </div>
 
+
+<div id="fxFlash" aria-hidden="true"></div>
+<div id="fxBanner" aria-hidden="true"></div>
+<div id="fxHud" aria-hidden="true"></div>
+<button type="button" id="btnSkip">スキップ ≫</button>
 <script>
 "use strict";
 
@@ -512,7 +569,7 @@ function countByKey(groups) {
   return { counts: counts, bodies: bodies };
 }
 
-function renderResults(outcome, heading) {
+function renderResults(outcome, heading, animate) {
   var agg = countByKey(outcome.groups);
   var parts = [];
   Object.keys(CATEGORY_LABELS).forEach(function (key) {
@@ -527,7 +584,8 @@ function renderResults(outcome, heading) {
     if (group.guaranteedPickup) html += '<span class="badge badge-guarantee">10体目ピックアップSSR確定</span>';
     html += "</div><div class=\"grid\">";
     group.results.forEach(function (r) {
-      html += '<div class="card ' + r.rarity.toLowerCase() + '">' +
+      html += '<div class="card ' + r.rarity.toLowerCase() +
+        (animate ? " fx-hidden\" data-rarity=\"" + r.rarity + "\" data-pickup=\"" + (r.pickup ? "1" : "0") : "") + '">' +
         '<div class="rarity">' + r.rarity +
         (r.pickup ? '<span class="pickup">ピックアップ</span>' : "") + "</div>" +
         '<div class="cat">' + r.label + "</div>" +
@@ -571,6 +629,128 @@ function refresh() {
   renderTotal();
 }
 
+
+/* ---------- 演出（単発・通常10連のみ。運試し一括には適用しない） ---------- */
+var fxTimers = [];
+var fxAnimating = false;
+
+function fxClearTimers() {
+  fxTimers.forEach(function (t) { clearTimeout(t); });
+  fxTimers = [];
+}
+function fxLater(fn, ms) { fxTimers.push(setTimeout(fn, ms)); }
+
+function fxSetButtons(disabled) {
+  ["btnSingle", "btnTen", "btnLuck"].forEach(function (id) { el(id).disabled = disabled; });
+}
+
+function fxFlash(rainbow) {
+  var f = el("fxFlash");
+  f.className = rainbow ? "rainbow" : "";
+  void f.offsetWidth;
+  f.classList.add("go");
+}
+
+function fxBanner(text, rainbow) {
+  var b = el("fxBanner");
+  b.className = "show" + (rainbow ? " rainbow" : "");
+  var html = '<div class="big">' + text + "</div>";
+  var colors = rainbow
+    ? ["#ff5f6d", "#ffc371", "#f9f871", "#6bffb8", "#4fc3f7", "#b388ff"]
+    : ["#ffd75e", "#f0b429", "#fff3c4"];
+  for (var i = 0; i < 36; i++) {
+    var angle = Math.random() * Math.PI * 2;
+    var dist = 120 + Math.random() * 260;
+    html += '<span class="particle" style="left:50%;top:50%;background:' +
+      colors[i % colors.length] + ";--dx:" + Math.round(Math.cos(angle) * dist) +
+      "px;--dy:" + Math.round(Math.sin(angle) * dist) + 'px"></span>';
+  }
+  b.innerHTML = html;
+  fxLater(function () { b.className = ""; b.innerHTML = ""; }, 950);
+}
+
+// 龍石が減るカウント：残り表示を cost → 0 へ数え下げる
+function fxStoneCount(cost) {
+  var hud = el("fxHud");
+  if (cost <= 0) {
+    hud.innerHTML = "龍石 <span class=\"minus\">±0</span>（無料）";
+    hud.classList.add("show");
+    fxLater(function () { hud.classList.remove("show"); }, 1100);
+    return;
+  }
+  hud.classList.add("show");
+  var start = null, duration = 650;
+  function step(ts) {
+    if (!fxAnimating) { hud.classList.remove("show"); return; }
+    if (start === null) start = ts;
+    var p = Math.min(1, (ts - start) / duration);
+    var remain = Math.round(cost * (1 - p));
+    hud.innerHTML = "龍石 <span class=\"minus\">-" + (cost - remain) + "</span> ／ 残り " + remain;
+    if (p < 1) requestAnimationFrame(step);
+    else fxLater(function () { hud.classList.remove("show"); }, 450);
+  }
+  requestAnimationFrame(step);
+}
+
+function fxFinish() {
+  fxClearTimers();
+  fxAnimating = false;
+  el("btnSkip").classList.remove("show");
+  el("fxBanner").className = "";
+  el("fxBanner").innerHTML = "";
+  el("fxHud").classList.remove("show");
+  document.querySelectorAll("#resultArea .card.fx-hidden").forEach(function (c) {
+    c.classList.remove("fx-hidden");
+  });
+  fxSetButtons(false);
+}
+
+// 結果カードを1枚ずつめくって開く。SSRは金色、ピックアップSSRは虹色の確定演出。
+function fxReveal(outcome) {
+  var cards = Array.prototype.slice.call(document.querySelectorAll("#resultArea .card"));
+  var flat = [];
+  outcome.groups.forEach(function (g) { g.results.forEach(function (r) { flat.push(r); }); });
+  var hasPickupSSR = flat.some(function (r) { return r.rarity === "SSR" && r.pickup; });
+  var hasSSR = flat.some(function (r) { return r.rarity === "SSR"; });
+
+  fxAnimating = true;
+  fxSetButtons(true);
+  el("btnSkip").classList.add("show");
+  fxFlash(hasPickupSSR);
+  fxStoneCount(outcome.stones);
+
+  var interval = cards.length > 1 ? 260 : 120;
+  cards.forEach(function (card, i) {
+    fxLater(function () {
+      card.classList.remove("fx-hidden");
+      card.classList.add("fx-flip");
+      var r = flat[i];
+      if (r && r.rarity === "SSR" && r.pickup) {
+        card.classList.add("fx-pickup-ssr");
+        fxFlash(true);
+        fxBanner("ピックアップSSR!", true);
+      } else if (r && r.rarity === "SSR") {
+        card.classList.add("fx-ssr");
+        fxBanner("SSR!", false);
+      }
+      if (i === cards.length - 1) {
+        fxLater(fxFinish, hasSSR ? 1000 : 550);
+      }
+    }, 350 + i * interval);
+  });
+  if (cards.length === 0) fxFinish();
+}
+
+el("btnSkip").addEventListener("click", function () {
+  document.querySelectorAll("#resultArea .card").forEach(function (c) {
+    c.classList.remove("fx-hidden");
+    if (c.getAttribute("data-rarity") === "SSR") {
+      c.classList.add(c.getAttribute("data-pickup") === "1" ? "fx-pickup-ssr" : "fx-ssr");
+    }
+  });
+  fxFinish();
+});
+
 /* ---------- 操作 ---------- */
 document.querySelectorAll(".tab").forEach(function (tab) {
   tab.addEventListener("click", function () {
@@ -584,14 +764,16 @@ document.querySelectorAll(".tab").forEach(function (tab) {
 
 el("btnSingle").addEventListener("click", function () {
   var outcome = doSingle();
-  renderResults(outcome, GACHAS[current].name + "・単発");
+  renderResults(outcome, GACHAS[current].name + "・単発", true);
   refresh();
+  fxReveal(outcome);
 });
 
 el("btnTen").addEventListener("click", function () {
   var outcome = doTen();
-  renderResults(outcome, GACHAS[current].name + "・10連");
+  renderResults(outcome, GACHAS[current].name + "・10連", true);
   refresh();
+  fxReveal(outcome);
 });
 
 el("btnLuck").addEventListener("click", function () {
