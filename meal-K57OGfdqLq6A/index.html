@@ -58,10 +58,11 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <li>ログイン画面にログイン方法変更のお知らせを表示</li>
 <li>相談フォームを追加</li>
 <li>今日の提案が登録した食事内容を参照してアドバイスするようにしました</li>
+<li>ログイン状態を長く保ち、メールアドレスを覚えて8桁コード入力で自動ログインするようにしました</li>
 </ul>
 </details>
 <script>
-(function(){var v="2026-12-17-5",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
+(function(){var v="2026-12-17-6",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
 d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",v+(d.open?":open":":closed"));}catch(e){}});})();
 </script>
 
@@ -233,7 +234,21 @@ d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",
 <script>
 const SUPABASE_URL = "https://crrrbxjntvpflfbjdkbp.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNycnJieGpudHZwZmxmYmpka2JwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NjAwODIsImV4cCI6MjExMzAzNjA4Mn0.PPB0fb-d_cEevaRsyEYA_QcWGZmaH4d09_knjoDMCCs";
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    storage: window.localStorage
+  }
+});
+try { if (navigator.storage?.persist) navigator.storage.persist(); } catch (_) {}
+document.addEventListener("visibilitychange", () => {
+  try {
+    if (document.visibilityState === "visible") sb.auth.startAutoRefresh();
+    else sb.auth.stopAutoRefresh();
+  } catch (_) {}
+});
 const $ = id => document.getElementById(id);
 let user = null, profile = null, meals = [], exercises = [], weights = [], favorites = [], weightsAvailable = true, favoritesAvailable = true, barcodeStream = null, editingMealId = null, editingExerciseId = null, photoData = null, aiRemaining = null;
 const AI_DAILY_LIMIT = 20;
@@ -265,6 +280,7 @@ async function init(){
   const today=localDate();
   ["targetDate","mealDate","exerciseDate","weightDate"].forEach(id=>$(id).value=today);
   $("experience").value=experienceLevel();toggleStrengthFields();
+  try { const savedEmail=localStorage.getItem("mealLoginEmail"); if(savedEmail) $("email").value=savedEmail; } catch(_){}
   const {data}=await sb.auth.getSession();
   await setUser(data.session?.user||null);
   sb.auth.onAuthStateChange(async (_e,session)=>{await setUser(session?.user||null)});
@@ -284,6 +300,7 @@ function postTodaySummary(data){
 $("loginBtn").onclick=async()=>{
   const email=$("email").value.trim();
   if(!email){setMsg("authMsg","メールアドレスを入力してください。","error");return}
+  try{localStorage.setItem("mealLoginEmail",email)}catch(_){}
   $("loginBtn").disabled=true;
   const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
   $("loginBtn").disabled=false;
@@ -300,6 +317,7 @@ $("otpBtn").onclick=async()=>{
   const token=$("otpCode").value.trim();
   if(!email){setMsg("authMsg","メールアドレスを入力してください。","error");return}
   if(!/^\d{8}$/.test(token)){setMsg("authMsg","8桁の数字コードを入力してください。","error");return}
+  try{localStorage.setItem("mealLoginEmail",email)}catch(_){}
   $("otpBtn").disabled=true;
   const {error}=await sb.auth.verifyOtp({email,token,type:"email"});
   $("otpBtn").disabled=false;
@@ -311,6 +329,11 @@ $("otpBtn").onclick=async()=>{
   }
 };
 $("otpCode").addEventListener("keydown",e=>{if(e.key==="Enter")$("otpBtn").click()});
+$("otpCode").addEventListener("input",e=>{
+  const v=e.target.value.replace(/\D/g,"").slice(0,8);
+  e.target.value=v;
+  if(v.length===8 && !$("otpBtn").disabled) $("otpBtn").click();
+});
 
 $("exportBtn").onclick=async()=>{
   if(!user)return;
