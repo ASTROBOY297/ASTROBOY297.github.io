@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドッカンバトル ガチャシミュレーション</title>
+<meta name="description" content="聖龍祭・ドッカンフェス特別・ドッカンフェス通常のガチャシミュレーション。1体ごとに独立抽選、補正なし。">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c2330; --border: #30363d;
+    --text: #e6edf3; --muted: #9aa7b4; --accent: #f0b429; --accent2: #7c5cff;
+    --ssr: #f0b429; --sr: #58a6ff; --r: #b08d57; --good: #3fb950;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: radial-gradient(900px 500px at 50% -120px, #2a2145 0%, var(--bg) 60%);
+    color: var(--text); line-height: 1.65; min-height: 100vh; padding: 20px 14px 56px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  a.back { color: var(--muted); text-decoration: none; font-size: 14px; }
+  a.back:hover { color: var(--text); text-decoration: underline; }
+  h1 { font-size: clamp(22px, 5.5vw, 32px); margin: 10px 0 4px; letter-spacing: .02em; }
+  .lead { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px; margin-bottom: 14px;
+  }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .tab {
+    appearance: none; border: 1px solid var(--border); background: var(--panel);
+    color: var(--muted); border-radius: 12px; padding: 12px 6px; cursor: pointer;
+    font-size: clamp(13px, 3.6vw, 16px); font-weight: 700; line-height: 1.35;
+  }
+  .tab small { display: block; font-weight: 400; font-size: 11px; margin-top: 2px; }
+  .tab[aria-pressed="true"] {
+    color: #111; background: linear-gradient(135deg, #ffd75e, var(--accent));
+    border-color: var(--accent);
+  }
+  .tab[aria-pressed="true"] small { color: #4a3800; }
+  h2 { font-size: 17px; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .benefit {
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+    background: var(--panel2); border: 1px solid var(--border);
+  }
+  .benefit strong { color: var(--accent); }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .actions .wide { grid-column: 1 / -1; }
+  button.act {
+    appearance: none; border: 0; border-radius: 12px; cursor: pointer;
+    padding: 16px 10px; font-size: clamp(16px, 4.5vw, 19px); font-weight: 800; line-height: 1.3;
+  }
+  button.act small { display: block; font-size: 12px; font-weight: 600; opacity: .85; }
+  button.act:active { transform: translateY(1px); }
+  .btn-single { background: var(--panel2); color: var(--text); border: 1px solid var(--border) !important; }
+  .btn-ten { background: linear-gradient(135deg, #ffd75e, var(--accent)); color: #111; }
+  .btn-luck { background: linear-gradient(135deg, #9a7bff, var(--accent2)); color: #fff; }
+  .btn-reset {
+    appearance: none; background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 10px; padding: 8px 14px; cursor: pointer; font-size: 13px;
+  }
+  .summary { font-size: 15px; margin-bottom: 10px; }
+  .summary strong { color: var(--accent); }
+  .group-title { font-size: 14px; color: var(--muted); margin: 14px 0 8px; font-weight: 700; }
+  .group-title:first-of-type { margin-top: 4px; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px;
+    padding: 1px 8px; margin-left: 6px; vertical-align: 1px;
+  }
+  .badge-free { background: var(--good); color: #06130a; }
+  .badge-guarantee { background: var(--accent); color: #111; }
+  .grid {
+    display: grid; gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  }
+  @media (max-width: 480px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  .card {
+    border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+    background: var(--panel2); min-height: 86px;
+  }
+  .card .rarity { font-size: 20px; font-weight: 900; letter-spacing: .04em; }
+  .card.ssr { border-color: #8a6d1f; background: linear-gradient(160deg, #2b2410, var(--panel2) 65%); }
+  .card.ssr .rarity { color: var(--ssr); }
+  .card.sr .rarity { color: var(--sr); }
+  .card.r .rarity { color: var(--r); }
+  .card .cat { font-size: 12px; color: var(--text); line-height: 1.4; }
+  .card .no { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .card .pickup {
+    display: inline-block; font-size: 10px; font-weight: 800; color: #111;
+    background: var(--accent); border-radius: 999px; padding: 0 7px; margin-left: 6px;
+    vertical-align: 3px;
+  }
+  .card .slot { font-size: 10px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+  .stat { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .luck-rank { font-size: clamp(24px, 6vw, 34px); font-weight: 900; color: var(--accent); line-height: 1.3; }
+  .note { color: var(--muted); font-size: 12.5px; }
+  .note li { margin-left: 1.2em; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← トップへ戻る</a>
+  <h1>ドッカンバトル ガチャシミュレーション</h1>
+  <p class="lead">1体ごとに独立抽選・補正なし。区分内は均一、重複あり。公式イラスト・ロゴは使わず、区分とNo.のみ表示します。</p>
+
+  <div class="tabs" role="group" aria-label="ガチャの種類">
+    <button type="button" class="tab" data-gacha="seiryu" aria-pressed="true">聖龍祭<small>SSR 20% / Rなし</small></button>
+    <button type="button" class="tab" data-gacha="special" aria-pressed="false">ドッカンフェス特別<small>SSR 10% / 確定特典あり</small></button>
+    <button type="button" class="tab" data-gacha="normal" aria-pressed="false">ドッカンフェス通常<small>SSR 10% / 特典なし</small></button>
+  </div>
+
+  <section class="panel" aria-label="提供割合">
+    <h2 id="gachaName">聖龍祭</h2>
+    <table>
+      <thead><tr><th>区分</th><th class="num">確率</th><th class="num">種類</th></tr></thead>
+      <tbody id="rateBody"></tbody>
+    </table>
+    <div class="benefit" id="benefitBox"></div>
+  </section>
+
+  <section class="panel" aria-label="ガチャを引く">
+    <div class="actions">
+      <button type="button" class="act btn-single" id="btnSingle">単発<small>龍石 5</small></button>
+      <button type="button" class="act btn-ten" id="btnTen">10連<small id="tenCost">龍石 50</small></button>
+      <button type="button" class="act btn-luck wide" id="btnLuck">10連×5回 運試し（50体）<small id="luckCost"></small></button>
+    </div>
+  </section>
+
+  <section class="panel" id="luckPanel" aria-label="運試しの結果" hidden>
+    <h2>運試しの結果（直近の10連×5回）</h2>
+    <div class="luck-rank" id="luckRank"></div>
+    <div class="stats" id="luckStats" style="margin-top:10px"></div>
+    <p class="note" style="margin-top:10px" id="luckNote"></p>
+  </section>
+
+  <section class="panel" aria-label="結果">
+    <h2>結果</h2>
+    <div id="resultArea"><p class="empty">まだ引いていません。上のボタンからどうぞ。</p></div>
+  </section>
+
+  <section class="panel" aria-label="累計">
+    <div class="row-between">
+      <h2 style="margin-bottom:0">累計（全ガチャ共通）</h2>
+      <button type="button" class="btn-reset" id="btnReset">累計・特典カウントをリセット</button>
+    </div>
+    <div class="stats" id="totalStats" style="margin-top:12px"></div>
+    <div class="stats" id="breakdownStats" style="margin-top:8px"></div>
+  </section>
+
+  <section class="panel" aria-label="仕様メモ">
+    <h2>仕様メモ</h2>
+    <ul class="note">
+      <li>単発は龍石5、10連は龍石50（無料回は0）。</li>
+      <li>10連の10体目はSSR確定。通常はピックアップSSR 50%／その他SSR 50%です。</li>
+      <li>聖龍祭：10連を3回引いた次の10連が1回無料になります（以後くり返し）。</li>
+      <li>ドッカンフェス特別：10連を2回引いた次の10連は、10体目がピックアップSSR確定になります。確定特典は最大7回までで、到達後は通常の10連になります。</li>
+      <li>確定特典回は、10体目の通常SSR確定（ピックアップ50%）と二重適用せず、ピックアップSSR確定を優先します。</li>
+      <li>特典カウントは10連のみ対象（単発は対象外）で、ガチャの種類ごとに保持します。</li>
+      <li>「この結果以上が出る理論確率」は、通常枠45体と確定枠5体（通常はピックアップ50%、特典回は100%）について二項分布を組み合わせて計算した近似値です。離散分布のため、運勢ランクの境界も近似です。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- ガチャ定義 ---------- */
+// categories: 区分ごとの確率（合計1）と種類数。区分内は均一抽選。
+var DOKKAN_CATEGORIES = [
+  { key: "pickupSSR", label: "ピックアップSSR", rarity: "SSR", pickup: true,  rate: 0.05, count: 10 },
+  { key: "otherSSR",  label: "その他SSR",       rarity: "SSR", pickup: false, rate: 0.05, count: 322 },
+  { key: "pickupSR",  label: "ピックアップSR",  rarity: "SR",  pickup: true,  rate: 0.10, count: 6 },
+  { key: "otherSR",   label: "その他SR",        rarity: "SR",  pickup: false, rate: 0.50, count: 137 },
+  { key: "r",         label: "R",               rarity: "R",   pickup: false, rate: 0.30, count: 92 }
+];
+
+var GACHAS = {
+  seiryu: {
+    name: "聖龍祭",
+    benefit: "free", // 10連3回の次の10連が無料
+    categories: [
+      { key: "pickupSSR", label: "ピックアップSSR", rarity: "SSR", pickup: true,  rate: 0.10, count: 10 },
+      { key: "otherSSR",  label: "その他SSR",       rarity: "SSR", pickup: false, rate: 0.10, count: 376 },
+      { key: "pickupSR",  label: "ピックアップSR",  rarity: "SR",  pickup: true,  rate: 0.25, count: 7 },
+      { key: "otherSR",   label: "その他SR",        rarity: "SR",  pickup: false, rate: 0.55, count: 136 }
+    ]
+  },
+  special: {
+    name: "ドッカンフェス特別",
+    benefit: "guarantee", // 10連2回の次の10連は10体目ピックアップSSR確定、最大7回
+    maxGuarantee: 7,
+    categories: DOKKAN_CATEGORIES
+  },
+  normal: {
+    name: "ドッカンフェス通常",
+    benefit: "none",
+    categories: DOKKAN_CATEGORIES
+  }
+};
+
+var CATEGORY_LABELS = {
+  pickupSSR: "ピックアップSSR",
+  otherSSR: "その他SSR",
+  pickupSR: "ピックアップSR",
+  otherSR: "その他SR",
+  r: "R"
+};
+
+/* ---------- 状態 ---------- */
+var current = "seiryu";
+// 特典カウントは種類ごとに保持。cycle = 現在の周期で引き終えた10連の回数
+var benefitState = {
+  seiryu:  { cycle: 0 },
+  special: { cycle: 0, guaranteeUsed: 0 },
+  normal:  { cycle: 0 }
+};
+var total = freshTotal();
+
+function freshTotal() {
+  return {
+    actions: 0,       // ガチャを引いた回数（単発=1回、10連=1回）
+    singles: 0,
+    tenPulls: 0,
+    bodies: 0,        // 抽選した総体数
+    stones: 0,        // 消費龍石
+    freePulls: 0,
+    guaranteePulls: 0,
+    counts: { pickupSSR: 0, otherSSR: 0, pickupSR: 0, otherSR: 0, r: 0 }
+  };
+}
+
+/* ---------- 特典ロジック ---------- */
+// 次の10連の条件を、状態を変えずに返す
+function nextTenInfo(type, state) {
+  var g = GACHAS[type];
+  if (g.benefit === "free") {
+    var free = state.cycle >= 3;
+    return { cost: free ? 0 : 50, free: free, guaranteedPickup: false };
+  }
+  if (g.benefit === "guarantee") {
+    var guaranteed = state.cycle >= 2 && state.guaranteeUsed < g.maxGuarantee;
+    return { cost: 50, free: false, guaranteedPickup: guaranteed };
+  }
+  return { cost: 50, free: false, guaranteedPickup: false };
+}
+
+// 10連を1回引いたものとして特典カウントを進める
+function advanceTen(type, state, info) {
+  var g = GACHAS[type];
+  if (g.benefit === "free") {
+    state.cycle = info.free ? 0 : state.cycle + 1;
+  } else if (g.benefit === "guarantee") {
+    if (info.guaranteedPickup) {
+      state.guaranteeUsed += 1;
+      state.cycle = 0;
+    } else if (state.guaranteeUsed >= g.maxGuarantee) {
+      state.cycle = 0;
+    } else {
+      state.cycle += 1;
+    }
+  }
+}
+
+function cloneState(state) {
+  var copy = {};
+  for (var k in state) copy[k] = state[k];
+  return copy;
+}
+
+// これから10連を n 回引いた場合の消費龍石と確定特典回の数を試算する
+function previewTenPulls(type, n) {
+  var state = cloneState(benefitState[type]);
+  var stones = 0, freeCount = 0, guaranteeCount = 0;
+  for (var i = 0; i < n; i++) {
+    var info = nextTenInfo(type, state);
+    stones += info.cost;
+    if (info.free) freeCount += 1;
+    if (info.guaranteedPickup) guaranteeCount += 1;
+    advanceTen(type, state, info);
+  }
+  return { stones: stones, freeCount: freeCount, guaranteeCount: guaranteeCount };
+}
+
+/* ---------- 抽選 ---------- */
+function findCategory(type, key) {
+  var cats = GACHAS[type].categories;
+  for (var i = 0; i < cats.length; i++) if (cats[i].key === key) return cats[i];
+  return null;
+}
+
+function makeResult(cat, slot, isTenth) {
+  return {
+    key: cat.key,
+    label: cat.label,
+    rarity: cat.rarity,
+    pickup: cat.pickup,
+    no: 1 + Math.floor(Math.random() * cat.count), // 区分内均一・重複あり
+    count: cat.count,
+    slot: slot,
+    isTenth: !!isTenth
+  };
+}
+
+// 通常枠1体（1体ごとに独立抽選・補正なし）
+function drawNormal(type, slot) {
+  var cats = GACHAS[type].categories;
+  var r = Math.random();
+  var acc = 0;
+  for (var i = 0; i < cats.length; i++) {
+    acc += cats[i].rate;
+    if (r < acc) return makeResult(cats[i], slot, false);
+  }
+  return makeResult(cats[cats.length - 1], slot, false);
+}
+
+// 10連の10体目：SSR確定（通常はピックアップ50%／その他50%）。
+// 確定特典回はピックアップSSR確定を優先し、二重適用しない。
+function drawTenth(type, guaranteedPickup) {
+  var key;
+  if (guaranteedPickup) {
+    key = "pickupSSR";
+  } else {
+    key = Math.random() < 0.5 ? "pickupSSR" : "otherSSR";
+  }
+  return makeResult(findCategory(type, key), 10, true);
+}
+
+function record(results, stones) {
+  total.bodies += results.length;
+  total.stones += stones;
+  for (var i = 0; i < results.length; i++) total.counts[results[i].key] += 1;
+}
+
+function doSingle() {
+  var result = drawNormal(current, 1);
+  total.actions += 1;
+  total.singles += 1;
+  record([result], 5);
+  return { groups: [{ title: "単発", cost: 5, free: false, guaranteedPickup: false, results: [result] }], stones: 5 };
+}
+
+function doTenOnce() {
+  var state = benefitState[current];
+  var info = nextTenInfo(current, state);
+  var results = [];
+  for (var slot = 1; slot <= 9; slot++) results.push(drawNormal(current, slot));
+  results.push(drawTenth(current, info.guaranteedPickup));
+  advanceTen(current, state, info);
+  total.actions += 1;
+  total.tenPulls += 1;
+  if (info.free) total.freePulls += 1;
+  if (info.guaranteedPickup) total.guaranteePulls += 1;
+  record(results, info.cost);
+  return { cost: info.cost, free: info.free, guaranteedPickup: info.guaranteedPickup, results: results };
+}
+
+function doTen() {
+  var one = doTenOnce();
+  one.title = "10連";
+  return { groups: [one], stones: one.cost };
+}
+
+function doLuck() {
+  var groups = [];
+  var stones = 0;
+  var guaranteeCount = 0;
+  for (var i = 1; i <= 5; i++) {
+    var one = doTenOnce(); // 特典・確定枠も通常ルールどおり適用
+    one.title = "10連 " + i + "回目";
+    groups.push(one);
+    stones += one.cost;
+    if (one.guaranteedPickup) guaranteeCount += 1;
+  }
+  return { groups: groups, stones: stones, guaranteeCount: guaranteeCount };
+}
+
+/* ---------- 理論確率（近似） ---------- */
+function binomialPmf(n, p) {
+  var pmf = [];
+  if (n === 0) return [1];
+  // 漸化式で安定に計算する
+  pmf[0] = Math.pow(1 - p, n);
+  for (var k = 1; k <= n; k++) {
+    pmf[k] = pmf[k - 1] * ((n - k + 1) / k) * (p / (1 - p));
+  }
+  return pmf;
+}
+
+// 10連×5回（50体）でピックアップSSRが observed 体以上出る理論確率（近似）
+// 通常枠45体: ピックアップSSR率 pNormal / 10体目5体: 通常は50%、特典回は100%（確定分として加算）
+function luckTheory(type, guaranteeCount, observed) {
+  var pNormal = findCategory(type, "pickupSSR").rate;
+  var normalTenth = 5 - guaranteeCount;
+  var expected = 45 * pNormal + normalTenth * 0.5 + guaranteeCount;
+  var pmfA = binomialPmf(45, pNormal);
+  var pmfB = binomialPmf(normalTenth, 0.5);
+  var probAtLeast = 0;
+  for (var a = 0; a < pmfA.length; a++) {
+    for (var b = 0; b < pmfB.length; b++) {
+      if (a + b + guaranteeCount >= observed) probAtLeast += pmfA[a] * pmfB[b];
+    }
+  }
+  if (probAtLeast > 1) probAtLeast = 1;
+  return { expected: expected, probAtLeast: probAtLeast, pNormal: pNormal, normalTenth: normalTenth };
+}
+
+function rankOf(probAtLeast) {
+  if (probAtLeast <= 0.10) return "運勢：特大（上位10%）";
+  if (probAtLeast <= 0.30) return "運勢：大（上位10〜30%）";
+  if (probAtLeast <= 0.70) return "運勢：中（30〜70%）";
+  if (probAtLeast <= 0.90) return "運勢：小（70〜90%）";
+  return "運勢：期待なし（下位10%）";
+}
+
+function fmtPct(prob) {
+  var pct = prob * 100;
+  if (pct > 0 && pct < 0.01) return "<0.01%";
+  return pct.toFixed(2) + "%";
+}
+
+/* ---------- 表示 ---------- */
+function el(id) { return document.getElementById(id); }
+
+function renderRates() {
+  var g = GACHAS[current];
+  el("gachaName").textContent = g.name;
+  var html = "";
+  g.categories.forEach(function (cat) {
+    html += "<tr><td>" + cat.label + "</td>" +
+      '<td class="num">' + (cat.rate * 100).toFixed(cat.rate * 100 % 1 === 0 ? 0 : 1) + "%</td>" +
+      '<td class="num">' + cat.count + "種</td></tr>";
+  });
+  if (current === "seiryu") {
+    html += '<tr><td>R</td><td class="num">なし（0%）</td><td class="num">—</td></tr>';
+  }
+  el("rateBody").innerHTML = html;
+}
+
+function renderBenefitAndButtons() {
+  var g = GACHAS[current];
+  var state = benefitState[current];
+  var info = nextTenInfo(current, state);
+  var text;
+  if (g.benefit === "free") {
+    text = info.free
+      ? "<strong>次の10連は無料です。</strong>（10連3回特典）"
+      : "特典：10連を3回引いた次の10連が無料。現在 <strong>" + state.cycle + " / 3回</strong>、あと" + (3 - state.cycle) + "回で次の10連が無料になります。";
+  } else if (g.benefit === "guarantee") {
+    if (state.guaranteeUsed >= g.maxGuarantee) {
+      text = "確定特典は最大" + g.maxGuarantee + "回に到達したため終了しました。以後は通常の10連です（10体目はSSR確定、ピックアップ50%）。";
+    } else if (info.guaranteedPickup) {
+      text = "<strong>次の10連は10体目がピックアップSSR確定です。</strong>（確定特典 " + (state.guaranteeUsed + 1) + " / " + g.maxGuarantee + "回目）";
+    } else {
+      text = "特典：10連を2回引いた次の10連は10体目がピックアップSSR確定。現在 <strong>" + state.cycle + " / 2回</strong>、確定特典は " + state.guaranteeUsed + " / " + g.maxGuarantee + "回使用済みです。";
+    }
+  } else {
+    text = "確定特典なし。10連の10体目はSSR確定（ピックアップ50%／その他50%）です。";
+  }
+  el("benefitBox").innerHTML = text;
+
+  el("tenCost").textContent = info.free
+    ? "無料（特典）"
+    : "龍石 " + info.cost + (info.guaranteedPickup ? "・10体目ピックアップSSR確定" : "");
+
+  var preview = previewTenPulls(current, 5);
+  var luckText = "龍石 " + preview.stones;
+  if (preview.freeCount > 0) luckText += "（うち無料" + preview.freeCount + "回）";
+  if (preview.guaranteeCount > 0) luckText += "（うちピックアップSSR確定" + preview.guaranteeCount + "回）";
+  luckText += "・特典と確定枠も適用";
+  el("luckCost").textContent = luckText;
+}
+
+function statHtml(key, value, unit) {
+  return '<div class="stat"><div class="k">' + key + '</div><div class="v">' + value +
+    (unit ? " <small>" + unit + "</small>" : "") + "</div></div>";
+}
+
+function renderTotal() {
+  el("totalStats").innerHTML =
+    statHtml("ガチャ回数", total.actions, "回") +
+    statHtml("単発 / 10連", total.singles + " / " + total.tenPulls, "回") +
+    statHtml("総抽選体数", total.bodies, "体") +
+    statHtml("消費龍石", total.stones, "") +
+    statHtml("無料10連", total.freePulls, "回") +
+    statHtml("確定特典10連", total.guaranteePulls, "回");
+
+  var html = "";
+  Object.keys(CATEGORY_LABELS).forEach(function (key) {
+    var n = total.counts[key];
+    var pct = total.bodies > 0 ? "（" + (n / total.bodies * 100).toFixed(1) + "%）" : "";
+    html += statHtml(CATEGORY_LABELS[key], n, "体" + pct);
+  });
+  el("breakdownStats").innerHTML = html;
+}
+
+function countByKey(groups) {
+  var counts = { pickupSSR: 0, otherSSR: 0, pickupSR: 0, otherSR: 0, r: 0 };
+  var bodies = 0;
+  groups.forEach(function (group) {
+    group.results.forEach(function (r) { counts[r.key] += 1; bodies += 1; });
+  });
+  return { counts: counts, bodies: bodies };
+}
+
+function renderResults(outcome, heading) {
+  var agg = countByKey(outcome.groups);
+  var parts = [];
+  Object.keys(CATEGORY_LABELS).forEach(function (key) {
+    if (agg.counts[key] > 0) parts.push(CATEGORY_LABELS[key] + " " + agg.counts[key] + "体");
+  });
+  var html = '<p class="summary">' + heading + "：<strong>" + agg.bodies + "体</strong>（" +
+    parts.join(" / ") + "）・消費龍石 <strong>" + outcome.stones + "</strong></p>";
+
+  outcome.groups.forEach(function (group) {
+    html += '<div class="group-title">' + group.title + "（龍石" + group.cost + "）";
+    if (group.free) html += '<span class="badge badge-free">無料</span>';
+    if (group.guaranteedPickup) html += '<span class="badge badge-guarantee">10体目ピックアップSSR確定</span>';
+    html += "</div><div class=\"grid\">";
+    group.results.forEach(function (r) {
+      html += '<div class="card ' + r.rarity.toLowerCase() + '">' +
+        '<div class="rarity">' + r.rarity +
+        (r.pickup ? '<span class="pickup">ピックアップ</span>' : "") + "</div>" +
+        '<div class="cat">' + r.label + "</div>" +
+        '<div class="no">No.' + r.no + " / " + r.count + "種</div>" +
+        (r.isTenth ? '<div class="slot">10体目・SSR確定枠</div>' : "") +
+        "</div>";
+    });
+    html += "</div>";
+  });
+  el("resultArea").innerHTML = html;
+}
+
+function renderLuck(outcome) {
+  var agg = countByKey(outcome.groups);
+  var observed = agg.counts.pickupSSR;
+  var theory = luckTheory(current, outcome.guaranteeCount, observed);
+
+  el("luckPanel").hidden = false;
+  el("luckRank").textContent = rankOf(theory.probAtLeast);
+  el("luckStats").innerHTML =
+    statHtml("ピックアップSSR実績", observed, "体 / 50体") +
+    statHtml("出現率", (observed / 50 * 100).toFixed(1) + "%", "") +
+    statHtml("理論期待値", theory.expected.toFixed(2), "体") +
+    statHtml("この結果以上が出る理論確率", fmtPct(theory.probAtLeast), "（近似）") +
+    statHtml("消費龍石", outcome.stones, "") +
+    statHtml("内訳", "SSR " + (agg.counts.pickupSSR + agg.counts.otherSSR) +
+      " / SR " + (agg.counts.pickupSR + agg.counts.otherSR) +
+      (agg.counts.r > 0 ? " / R " + agg.counts.r : ""), "体");
+  el("luckNote").textContent =
+    "理論確率は近似計算です。通常枠45体（ピックアップSSR率" + (theory.pNormal * 100) + "%）と" +
+    "10体目の確定枠5体（通常" + theory.normalTenth + "回はピックアップ50%、" +
+    "確定特典" + outcome.guaranteeCount + "回はピックアップ100%）について、" +
+    "二項分布を組み合わせて「ピックアップSSRが" + observed + "体以上出る確率」を求めています。" +
+    "運勢ランクはこの確率で判定します（特大：上位10%以内、大：10〜30%、中：30〜70%、小：70〜90%、期待なし：下位10%）。" +
+    "離散分布のため境界は近似です。";
+}
+
+function refresh() {
+  renderRates();
+  renderBenefitAndButtons();
+  renderTotal();
+}
+
+/* ---------- 操作 ---------- */
+document.querySelectorAll(".tab").forEach(function (tab) {
+  tab.addEventListener("click", function () {
+    current = tab.getAttribute("data-gacha");
+    document.querySelectorAll(".tab").forEach(function (t) {
+      t.setAttribute("aria-pressed", t === tab ? "true" : "false");
+    });
+    refresh();
+  });
+});
+
+el("btnSingle").addEventListener("click", function () {
+  var outcome = doSingle();
+  renderResults(outcome, GACHAS[current].name + "・単発");
+  refresh();
+});
+
+el("btnTen").addEventListener("click", function () {
+  var outcome = doTen();
+  renderResults(outcome, GACHAS[current].name + "・10連");
+  refresh();
+});
+
+el("btnLuck").addEventListener("click", function () {
+  var outcome = doLuck();
+  renderResults(outcome, GACHAS[current].name + "・10連×5回 運試し");
+  renderLuck(outcome);
+  refresh();
+});
+
+el("btnReset").addEventListener("click", function () {
+  total = freshTotal();
+  benefitState = {
+    seiryu: { cycle: 0 },
+    special: { cycle: 0, guaranteeUsed: 0 },
+    normal: { cycle: 0 }
+  };
+  el("luckPanel").hidden = true;
+  el("resultArea").innerHTML = '<p class="empty">まだ引いていません。上のボタンからどうぞ。</p>';
+  refresh();
+});
+
+refresh();
+</script>
+</body>
+</html>
