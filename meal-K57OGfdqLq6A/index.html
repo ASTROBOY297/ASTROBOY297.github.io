@@ -53,10 +53,11 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <li>バーコード読み取りを追加</li>
 <li>8桁コードでログインできるようにしました</li>
 <li>ログイン画面にログイン方法変更のお知らせを表示</li>
+<li>相談フォームを追加</li>
 </ul>
 </details>
 <script>
-(function(){var v="2026-12-17-3",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
+(function(){var v="2026-12-17-4",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
 d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",v+(d.open?":open":":closed"));}catch(e){}});})();
 </script>
 
@@ -173,6 +174,17 @@ d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",
 <h2>今日の提案（あなた向け）</h2>
 <div id="adviceBody" class="advice"><p class="meta">プロファイルと記録から提案を表示します。</p></div>
 <p class="meta">提案はAPIを使わず、この端末内の計算で表示しています。食事・運動・プロファイルを記録・変更すると、その場で再計算されます。医学・人間工学の一般的な知見に基づく目安で、医療助言ではありません。体調に不安がある場合は医療機関に相談してください。</p>
+</section>
+<section class="card" id="consultCard">
+<h2>相談フォーム</h2>
+<p class="meta">ダイエットや筋トレ、栄養について質問できます。プロファイルと今日の記録をもとに、一般的な目安として回答します。写真解析・商品名検索と合わせて1日20回までです。</p>
+<label for="consultQuestion">質問（500文字まで）</label>
+<textarea id="consultQuestion" rows="4" maxlength="500" placeholder="例：体重を落としたいけど筋肉は残したいです。タンパク質はどれくらい摂ればいいですか？／週3回の筋トレで、胸と背中をどう分けると効率がいいですか？"></textarea>
+<div style="height:10px"></div>
+<button class="primary" id="consultBtn">相談する（1日20回まで）</button>
+<div class="msg" id="consultMsg"></div>
+<div id="consultAnswer" class="hidden" style="margin-top:12px;background:#0d1117;border:1px solid #30363d;border-radius:12px;padding:14px;white-space:pre-wrap;font-size:15px"></div>
+<p class="meta" style="margin-top:10px">回答は一般的な情報で、医療診断・治療の助言ではありません。痛み・持病・服薬などがある場合は、医療機関や専門家へ相談してください。</p>
 </section>
 <section class="card">
 <div class="row"><h2 class="grow" style="margin:0">ダッシュボード</h2><input id="targetDate" type="date" style="width:auto"></div>
@@ -331,6 +343,7 @@ $("barcodeBtn").onclick=scanBarcode;
 $("saveWeightBtn").onclick=saveWeight;
 $("addFavoriteBtn").onclick=addFavorite;
 $("textSearchBtn").onclick=searchByName;
+$("consultBtn").onclick=consultAi;
 $("editProfileBtn").onclick=()=>{showProfileForm(true)};
 $("cancelProfileBtn").onclick=()=>{showProfileForm(false);setMsg("profileMsg","")};
 $("photo").onchange=preparePhoto;
@@ -343,16 +356,19 @@ $("exerciseKind").addEventListener("change",()=>{
 async function loadAll(){await loadProfile();await loadRecords();await loadExtras();await loadAiUsage();}
 function todayInTokyo(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
 function updateAiButtons(){
-  const a=$("analyzeBtn"),t=$("textSearchBtn");
+  const a=$("analyzeBtn"),t=$("textSearchBtn"),c=$("consultBtn");
   if(aiRemaining==null){
     a.disabled=false;a.textContent="写真をAIで解析する（1日20回まで）";
     t.disabled=false;t.textContent="商品名から栄養を調べる（AI推定・1日20回まで）";
+    c.disabled=false;c.textContent="相談する（1日20回まで）";
   }else if(aiRemaining<=0){
-    a.disabled=true;a.textContent="本日のAI解析は上限に達しました（写真解析）";
-    t.disabled=true;t.textContent="本日のAI解析は上限に達しました（商品名検索）";
+    a.disabled=true;a.textContent="本日のAI利用は上限に達しました（写真解析）";
+    t.disabled=true;t.textContent="本日のAI利用は上限に達しました（商品名検索）";
+    c.disabled=true;c.textContent="本日のAI利用は上限に達しました（相談）";
   }else{
     a.disabled=false;a.textContent=`写真をAIで解析する（本日あと${aiRemaining}回）`;
     t.disabled=false;t.textContent=`商品名から栄養を調べる（AI推定・本日あと${aiRemaining}回）`;
+    c.disabled=false;c.textContent=`相談する（本日あと${aiRemaining}回）`;
   }
 }
 async function loadAiUsage(){
@@ -724,6 +740,46 @@ async function searchByName(){
     setMsg("textSearchMsg","一般的な栄養の推定を入力しました"+remain+"。実際の商品表示と違うことがあるので、確認・修正してから保存してください。","ok");
   }catch(e){
     setMsg("textSearchMsg","調べられませんでした（"+e.message+"）。カロリーなどを手入力で記録できます。","error");
+    await loadAiUsage();
+  }finally{updateAiButtons()}
+}
+async function consultAi(){
+  if(!user){setMsg("consultMsg","ログインが必要です。","error");return}
+  const question=$("consultQuestion").value.trim().slice(0,500);
+  if(!question){setMsg("consultMsg","質問を書いてください。例：筋肉を残しながら体重を落とすには、タンパク質をどれくらい摂ればいいですか？","error");return}
+  const date=localDate();
+  const todayMeals=meals.filter(x=>x.meal_date===date);
+  const todayExercises=exercises.filter(x=>x.exercise_date===date);
+  const context={
+    profile:profile?{
+      height_cm:Number(profile.height_cm)||null,
+      weight_kg:Number(profile.weight_kg)||null,
+      age:Number(profile.age)||null,
+      sex:profile.sex||null,
+      activity_level:Number(profile.activity_level)||null,
+      experience:EXPERIENCE_LABELS[experienceLevel()]||experienceLevel()
+    }:null,
+    today:{
+      calories:Math.round(todayMeals.reduce((s,x)=>s+Number(x.calories||0),0)),
+      protein_g:Math.round(todayMeals.reduce((s,x)=>s+Number(x.protein_g||0),0)*10)/10,
+      exercise_calories:Math.round(todayExercises.reduce((s,x)=>s+Number(x.calories||0),0)),
+      exercise_minutes:Math.round(todayExercises.reduce((s,x)=>s+Number(x.minutes||0),0))
+    }
+  };
+  $("consultBtn").disabled=true;$("consultBtn").textContent="回答を作成しています…";
+  setMsg("consultMsg","相談内容を送っています。数秒かかることがあります…");
+  $("consultAnswer").classList.add("hidden");$("consultAnswer").textContent="";
+  try{
+    const data=await invokeAnalyze({mode:"consult",question,context});
+    if(data.remainingToday!=null)aiRemaining=Math.max(0,Number(data.remainingToday));
+    const answer=String(data.answer||"").trim();
+    if(!answer)throw new Error("回答を受け取れませんでした");
+    $("consultAnswer").textContent=answer;
+    $("consultAnswer").classList.remove("hidden");
+    const remain=(data.remainingToday!=null)?`（本日の残り${data.remainingToday}回）`:"";
+    setMsg("consultMsg","回答を表示しました"+remain+"。一般的な目安として参考にしてください。","ok");
+  }catch(e){
+    setMsg("consultMsg","相談できませんでした（"+e.message+"）。時間をおいて試してください。","error");
     await loadAiUsage();
   }finally{updateAiButtons()}
 }
