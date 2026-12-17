@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>パチンコ・スロット履歴計算（手入力版）</title>
+<meta name="description" content="パチンコの天井残り・到達確率・期待値・ボーダー回転率と、スロットの設定推測分布・期待機械割・期待収支を手入力で計算するツールです。">
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#30363d;
+    --text:#e6edf3; --muted:#9aa7b4; --accent:#f0b429; --accent2:#58a6ff;
+    --good:#3fb950; --bad:#f85149; --warn:#d29922;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    line-height:1.65; font-size:16px;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:16px 14px 48px}
+  a{color:var(--accent2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .back{display:inline-block;margin:4px 0 14px;font-size:.95rem}
+  h1{font-size:1.55rem;line-height:1.35;margin:0 0 6px}
+  h2{font-size:1.2rem;margin:0 0 12px}
+  h3{font-size:1.02rem;margin:20px 0 8px;color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+  .notice{
+    background:#2a2110;border:1px solid #6b5518;border-radius:var(--radius);
+    padding:12px 14px;margin:0 0 16px;font-size:.93rem;
+  }
+  .notice strong{color:var(--accent)}
+  .notice ul{margin:6px 0 0;padding-left:1.2em}
+  .tabs{display:flex;gap:8px;margin:0 0 14px}
+  .tab-btn{
+    flex:1;padding:12px 8px;border-radius:12px;border:1px solid var(--border);
+    background:var(--panel);color:var(--muted);font-size:1.02rem;font-weight:700;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+  }
+  .tab-btn[aria-selected="true"]{background:var(--accent);color:#1a1405;border-color:var(--accent)}
+  .panel{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:16px 14px;margin:0 0 16px;
+  }
+  .hidden{display:none !important}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:560px){ .grid{grid-template-columns:1fr} }
+  .field label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:4px}
+  .field .unit{color:var(--muted);font-size:.82rem}
+  .field input,.field select{
+    width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--border);
+    background:var(--panel2);color:var(--text);font-size:1.05rem;
+    -webkit-appearance:none;appearance:none;
+  }
+  .field input:focus,.field select:focus{outline:2px solid var(--accent2);outline-offset:1px}
+  .field .hint{font-size:.8rem;color:var(--muted);margin-top:3px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+  button.action{
+    padding:10px 16px;border-radius:10px;border:1px solid var(--border);
+    background:var(--panel2);color:var(--text);font-size:.95rem;cursor:pointer;
+  }
+  button.action:active{transform:translateY(1px)}
+  button.danger{border-color:#7a2d2d;color:#ff9d97}
+  .results{margin-top:6px}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:560px){ .cards{grid-template-columns:1fr} }
+  .card{
+    background:var(--panel2);border:1px solid var(--border);border-radius:12px;
+    padding:12px 14px;
+  }
+  .card .name{font-size:.85rem;color:var(--muted)}
+  .card .value{font-size:1.45rem;font-weight:800;line-height:1.35;word-break:break-all}
+  .card .detail{font-size:.85rem;color:var(--muted)}
+  .pos{color:var(--good)} .neg{color:var(--bad)} .neu{color:var(--text)}
+  .missing{
+    background:#241a1a;border:1px solid #6e3434;border-radius:12px;
+    padding:10px 14px;margin:12px 0;font-size:.92rem;
+  }
+  .missing strong{color:#ff9d97}
+  .formula{
+    background:#10151d;border:1px solid var(--border);border-radius:12px;
+    padding:12px 14px;font-size:.88rem;color:var(--muted);overflow-x:auto;
+  }
+  .formula code{color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86rem}
+  .formula ul{margin:6px 0;padding-left:1.2em}
+  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right;vertical-align:middle}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:.85rem}
+  td input{
+    width:100%;min-width:76px;padding:9px 8px;border-radius:8px;border:1px solid var(--border);
+    background:var(--panel2);color:var(--text);font-size:1rem;text-align:right;
+    -webkit-appearance:none;appearance:none;
+  }
+  td input:focus{outline:2px solid var(--accent2);outline-offset:1px}
+  .bar-wrap{background:#0d1117;border:1px solid var(--border);border-radius:6px;height:14px;min-width:70px;overflow:hidden}
+  .bar{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0%}
+  .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  footer{color:var(--muted);font-size:.85rem;margin-top:24px;border-top:1px solid var(--border);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← トップへ戻る</a>
+  <h1>🎰 パチンコ・スロット履歴計算（手入力版）</h1>
+  <p class="sub">機種スペックと現在の回転数を手で入力すると、天井・期待値・ボーダーや設定推測の目安をその場で計算します。入力内容はこの端末のブラウザ（localStorage）に保存され、再訪時に復元されます。</p>
+
+  <div class="notice">
+    <strong>先に確認してください</strong>
+    <ul>
+      <li>このツールに<strong>写真読み取り機能はありません</strong>。数字はすべて手入力です。</li>
+      <li><strong>抽選は独立で、履歴から次回当たり確率は変わりません。</strong>「ハマっているからそろそろ当たる」ことは、天井などの救済仕様がある場合を除いてありません。ここでの確率は「残り回転数の中で少なくとも1回当たる確率」です。</li>
+      <li>期待値は概算です。時短・ST・遊タイム・出玉の削り・交換ギャップの細部など、機種ごとの仕様は反映していません。遊技の判断は自己責任でお願いします。</li>
+    </ul>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="計算の種類">
+    <button class="tab-btn" id="tab-pachinko" role="tab" aria-selected="true" aria-controls="panel-pachinko">パチンコ</button>
+    <button class="tab-btn" id="tab-slot" role="tab" aria-selected="false" aria-controls="panel-slot">スロット</button>
+  </div>
+
+  <!-- ============ パチンコ ============ -->
+  <section class="panel" id="panel-pachinko" role="tabpanel" aria-labelledby="tab-pachinko">
+    <h2>パチンコ：天井・期待値・ボーダー</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="p_prob">大当たり確率 <span class="unit">1 / x の x</span></label>
+        <input id="p_prob" type="number" inputmode="decimal" step="any" min="0" placeholder="例: 319.7">
+        <div class="hint">通常時の確率分母。1/319.7 なら「319.7」</div>
+      </div>
+      <div class="field">
+        <label for="p_ceiling">天井回転数 <span class="unit">回</span></label>
+        <input id="p_ceiling" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 950">
+        <div class="hint">天井が無い機種は空欄（または0）</div>
+      </div>
+      <div class="field">
+        <label for="p_current">現在の回転数（ハマり） <span class="unit">回</span></label>
+        <input id="p_current" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 600">
+        <div class="hint">前回大当たり（またはリセット）からの回転数</div>
+      </div>
+      <div class="field">
+        <label for="p_rate">回転率 <span class="unit">回 / 1000円</span></label>
+        <input id="p_rate" type="number" inputmode="decimal" step="any" min="0" placeholder="例: 18">
+        <div class="hint">1000円分の玉で何回転回るか（実測値）</div>
+      </div>
+      <div class="field">
+        <label for="p_rental">貸玉 <span class="unit">玉 / 1000円</span></label>
+        <input id="p_rental" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 250">
+        <div class="hint">4円貸し=250玉、1円貸し=1000玉。参考表示用</div>
+      </div>
+      <div class="field">
+        <label for="p_exchange">交換単価 <span class="unit">円 / 玉</span></label>
+        <input id="p_exchange" type="number" inputmode="decimal" step="any" min="0" placeholder="例: 3.57">
+        <div class="hint">28玉交換なら 1000÷28≒3.57、等価（25玉）なら4.0</div>
+      </div>
+      <div class="field">
+        <label for="p_avg_balls">平均獲得玉数 <span class="unit">玉 / 大当たり1回</span></label>
+        <input id="p_avg_balls" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 4500">
+        <div class="hint">連チャン込みの平均出玉（概算でOK）</div>
+      </div>
+      <div class="field">
+        <label for="p_ceiling_balls">天井到達時の平均獲得玉数 <span class="unit">玉（任意）</span></label>
+        <input id="p_ceiling_balls" type="number" inputmode="numeric" step="any" min="0" placeholder="空欄なら平均獲得玉数と同じ">
+        <div class="hint">天井恩恵が通常当たりと違う場合のみ入力</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="action" type="button" id="p_example">例を入力</button>
+    </div>
+
+    <div class="results" id="p_results" aria-live="polite"></div>
+
+    <h3>計算式（パチンコ）</h3>
+    <div class="formula">
+      <ul>
+        <li>当たり確率 <code>p = 1 / x</code>、天井残り <code>R = 天井回転数 − 現在の回転数</code></li>
+        <li>天井までに当たる確率 <code>= 1 − (1 − p)^R</code>／天井到達確率 <code>= (1 − p)^R</code></li>
+        <li>当たるか天井までの期待回転数 <code>E[N] = (1 − (1 − p)^R) / p</code>（天井なしは <code>1 / p</code>）</li>
+        <li>期待投資 <code>= E[N] ÷ 回転率 × 1000円</code></li>
+        <li>期待獲得玉 <code>= 天井までに当たる確率 × 平均獲得玉数 ＋ 天井到達確率 × 天井時平均獲得玉数</code></li>
+        <li>期待値（円） <code>= 期待獲得玉 × 交換単価 − 期待投資</code></li>
+        <li>ボーダー回転率 <code>= E[N] × 1000 ÷ (期待獲得玉 × 交換単価)</code>（回/1000円。これより回れば期待値プラス側）</li>
+      </ul>
+      ※ 時短・ST中の確率変動、遊タイム、出玉の削り、持ち玉比率などは含まない概算です。
+    </div>
+  </section>
+
+  <!-- ============ スロット ============ -->
+  <section class="panel hidden" id="panel-slot" role="tabpanel" aria-labelledby="tab-slot">
+    <h2>スロット：設定推測・期待機械割・期待収支</h2>
+    <p class="sub">設定1〜6のスペックは任意入力です（空欄可）。入力された設定だけを使って推測します。未入力の項目がある場合は、計算できる範囲だけを表示し、不足項目を明記します。</p>
+
+    <h3>設定別スペック（任意）</h3>
+    <div class="scroll-x">
+      <table>
+        <thead>
+          <tr><th>設定</th><th>大当たり確率<br>1 / x の x</th><th>機械割<br>%</th><th>推測分布</th></tr>
+        </thead>
+        <tbody id="slot-settings"></tbody>
+      </table>
+    </div>
+    <p class="sub" style="margin-top:8px">大当たり確率は合算（ボーナス＋AT初当たりなど、数えている大当たりと対応するもの）を入れてください。</p>
+
+    <h3>現在の履歴・条件</h3>
+    <div class="grid">
+      <div class="field">
+        <label for="s_rotations">現在の総回転数 <span class="unit">回</span></label>
+        <input id="s_rotations" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 3000">
+      </div>
+      <div class="field">
+        <label for="s_hits">大当たり回数 <span class="unit">回</span></label>
+        <input id="s_hits" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 18">
+        <div class="hint">上の確率と対応する大当たりの合計回数</div>
+      </div>
+      <div class="field">
+        <label for="s_bet">1回転のベット <span class="unit">枚</span></label>
+        <input id="s_bet" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 3">
+      </div>
+      <div class="field">
+        <label for="s_coin">交換単価 <span class="unit">円 / 枚</span></label>
+        <input id="s_coin" type="number" inputmode="decimal" step="any" min="0" placeholder="例: 20">
+        <div class="hint">等価なら20円、5.6枚交換なら約17.86円</div>
+      </div>
+      <div class="field">
+        <label for="s_ceiling">天井回転数 <span class="unit">回（任意）</span></label>
+        <input id="s_ceiling" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 800">
+        <div class="hint">天井が無い／不明なら空欄</div>
+      </div>
+      <div class="field">
+        <label for="s_hamari">現在のハマり回転数 <span class="unit">回（任意）</span></label>
+        <input id="s_hamari" type="number" inputmode="numeric" step="any" min="0" placeholder="例: 500">
+        <div class="hint">前回大当たりからの回転数。天井計算に使用</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="action" type="button" id="s_example">例を入力</button>
+    </div>
+
+    <div class="results" id="s_results" aria-live="polite"></div>
+
+    <h3>計算式・考え方（スロット）</h3>
+    <div class="formula">
+      <ul>
+        <li><strong>設定推測（尤度比による簡易推測）</strong>：各設定 i について、総回転数 n・大当たり k 回が起きる尤度 <code>L_i = p_i^k × (1 − p_i)^(n−k)</code>（p_i = 1/x_i）を計算し、事前確率を全設定均等として <code>推測分布 w_i = L_i ÷ ΣL_j</code> と正規化したものです。大当たり確率を入力した設定だけで計算します。</li>
+        <li>これは「大当たり回数だけ」から見た簡易推測です。小役・演出・終了画面などの設定示唆は含みません。回転数が少ないうちは分布が大きくぶれます。</li>
+        <li>期待機械割 <code>= Σ w_i × 機械割_i</code>（機械割を入力した設定の範囲で再正規化）</li>
+        <li>1000回転あたり期待収支（枚） <code>= 1000 × ベット枚数 × (期待機械割 − 1)</code>、円換算は交換単価を掛けた概算（貸し・交換の差は含みません）</li>
+        <li>天井まで：残り <code>R = 天井回転数 − ハマり回転数</code>。当たるか天井までの期待回転数は設定ごとに <code>(1 − (1 − p_i)^R) / p_i</code> を推測分布で加重平均し、期待収支はその回転数 × 1回転あたり期待収支で概算します。天井恩恵そのものの上乗せ分は、機械割に含まれていない限り反映されません。</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button class="action danger" type="button" id="reset-all">入力をすべてリセット</button>
+  </div>
+  <p class="sub">入力は自動でこの端末に保存されます（サーバーには送信されません）。リセットすると保存内容も消えます。</p>
+
+  <footer>
+    <a href="../">← トップへ戻る</a>
+    <p>パチンコ・スロット履歴計算（手入力版）／写真読み取りはありません。抽選は独立で、履歴から次回当たり確率は変わりません（天井などの救済仕様を除く）。表示される期待値は概算であり、収支を保証するものではありません。</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var STORAGE_KEY = "pachinko-slot-calc-v1";
+
+  /* ---------- スロット設定行の生成 ---------- */
+  var tbody = document.getElementById("slot-settings");
+  var rowsHtml = "";
+  for (var i = 1; i <= 6; i++) {
+    rowsHtml +=
+      '<tr>' +
+        '<td>設定' + i + '</td>' +
+        '<td><input id="s' + i + '_prob" type="number" inputmode="decimal" step="any" min="0" placeholder="任意" aria-label="設定' + i + 'の大当たり確率分母"></td>' +
+        '<td><input id="s' + i + '_payout" type="number" inputmode="decimal" step="any" min="0" placeholder="任意" aria-label="設定' + i + 'の機械割パーセント"></td>' +
+        '<td><div class="bar-wrap"><div class="bar" id="s' + i + '_bar"></div></div><div id="s' + i + '_dist" style="font-size:.85rem;color:var(--muted)">—</div></td>' +
+      '</tr>';
+  }
+  tbody.innerHTML = rowsHtml;
+
+  /* ---------- 共通ユーティリティ ---------- */
+  function $(id){ return document.getElementById(id); }
+  function num(id){
+    var el = $(id);
+    if (!el) return null;
+    var v = parseFloat(el.value);
+    return (el.value.trim() !== "" && isFinite(v)) ? v : null;
+  }
+  function fmt(v, digits){
+    if (v === null || !isFinite(v)) return "—";
+    return v.toLocaleString("ja-JP", {minimumFractionDigits: digits, maximumFractionDigits: digits});
+  }
+  function fmtSigned(v, digits){
+    if (v === null || !isFinite(v)) return "—";
+    var s = fmt(Math.abs(v), digits);
+    return (v > 0 ? "+" : (v < 0 ? "−" : "±")) + s;
+  }
+  function pct(v, digits){
+    if (v === null || !isFinite(v)) return "—";
+    return fmt(v * 100, digits) + "%";
+  }
+  function cls(v){ return v > 0 ? "pos" : (v < 0 ? "neg" : "neu"); }
+  function card(name, valueHtml, detail){
+    return '<div class="card"><div class="name">' + name + '</div>' +
+           '<div class="value">' + valueHtml + '</div>' +
+           (detail ? '<div class="detail">' + detail + '</div>' : '') + '</div>';
+  }
+  function missingBox(items){
+    if (!items.length) return "";
+    return '<div class="missing"><strong>未入力のため計算できない項目があります：</strong>' +
+           items.join("／") + ' を入力すると表示されます。</div>';
+  }
+
+  /* ---------- 保存・復元 ---------- */
+  function allInputs(){
+    return Array.prototype.slice.call(document.querySelectorAll("input[id]"));
+  }
+  function save(){
+    var data = {};
+    allInputs().forEach(function(el){ data[el.id] = el.value; });
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch(e){}
+  }
+  function restore(){
+    var raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch(e){}
+    if (!raw) return;
+    var data;
+    try { data = JSON.parse(raw); } catch(e){ return; }
+    allInputs().forEach(function(el){
+      if (Object.prototype.hasOwnProperty.call(data, el.id)) el.value = data[el.id];
+    });
+  }
+
+  /* ---------- タブ ---------- */
+  var tabP = $("tab-pachinko"), tabS = $("tab-slot");
+  function selectTab(which){
+    var isP = which === "pachinko";
+    tabP.setAttribute("aria-selected", isP ? "true" : "false");
+    tabS.setAttribute("aria-selected", isP ? "false" : "true");
+    $("panel-pachinko").classList.toggle("hidden", !isP);
+    $("panel-slot").classList.toggle("hidden", isP);
+  }
+  tabP.addEventListener("click", function(){ selectTab("pachinko"); });
+  tabS.addEventListener("click", function(){ selectTab("slot"); });
+
+  /* ---------- パチンコ計算 ---------- */
+  function calcPachinko(){
+    var x = num("p_prob");            // 確率分母
+    var ceiling = num("p_ceiling");
+    var current = num("p_current");
+    var rate = num("p_rate");         // 回/1000円
+    var rental = num("p_rental");     // 玉/1000円
+    var exchange = num("p_exchange"); // 円/玉
+    var avgBalls = num("p_avg_balls");
+    var ceilingBalls = num("p_ceiling_balls");
+    if (ceilingBalls === null) ceilingBalls = avgBalls;
+
+    var missing = [];
+    var cards = [];
+    var hasCeiling = (ceiling !== null && ceiling > 0);
+
+    if (x === null || x <= 0) missing.push("大当たり確率");
+    if (hasCeiling && current === null) missing.push("現在の回転数（天井残りの計算に必要）");
+    if (rate === null || rate <= 0) missing.push("回転率");
+    if (exchange === null || exchange <= 0) missing.push("交換単価");
+    if (avgBalls === null || avgBalls <= 0) missing.push("平均獲得玉数");
+
+    var p = (x !== null && x > 0) ? 1 / x : null;
+    var remaining = null, pHitBefore = null, pCeiling = null, expRot = null;
+
+    if (hasCeiling && current !== null) {
+      remaining = Math.max(0, ceiling - current);
+      cards.push(card("天井残り回転数", fmt(remaining, 0) + '<span style="font-size:.95rem"> 回</span>',
+        "天井 " + fmt(ceiling,0) + "回 − 現在 " + fmt(current,0) + "回"));
+    } else if (!hasCeiling) {
+      cards.push(card("天井残り回転数", "天井なし",
+        "天井回転数を入力すると残り回転数と到達確率を表示します"));
+    }
+
+    if (p !== null && hasCeiling && remaining !== null) {
+      pCeiling = Math.pow(1 - p, remaining);
+      pHitBefore = 1 - pCeiling;
+      cards.push(card("天井までに当たる確率", pct(pHitBefore, 1),
+        "1 − (1 − 1/" + fmt(x,1) + ")^" + fmt(remaining,0)));
+      cards.push(card("天井到達確率（ハマり切る確率）", pct(pCeiling, 1),
+        "(1 − 1/" + fmt(x,1) + ")^" + fmt(remaining,0)));
+    }
+
+    if (p !== null) {
+      expRot = hasCeiling && remaining !== null
+        ? (remaining === 0 ? 0 : (1 - Math.pow(1 - p, remaining)) / p)
+        : 1 / p;
+      cards.push(card("当たるか天井までの期待回転数", fmt(expRot, 0) + '<span style="font-size:.95rem"> 回</span>',
+        hasCeiling ? "天井で打ち切った場合の平均" : "天井なし＝1/p（平均初当たり回転数）"));
+    }
+
+    if (hasCeiling && remaining !== null && rate !== null && rate > 0) {
+      cards.push(card("天井まで回し切る最大投資（概算）",
+        fmt(remaining / rate * 1000, 0) + '<span style="font-size:.95rem"> 円</span>',
+        "残り " + fmt(remaining,0) + "回 ÷ 回転率 " + fmt(rate,1) + "回/1000円 × 1000円"));
+    }
+
+    var expBalls = null;
+    if (avgBalls !== null && avgBalls > 0) {
+      if (hasCeiling && pHitBefore !== null && ceilingBalls !== null) {
+        expBalls = pHitBefore * avgBalls + pCeiling * ceilingBalls;
+      } else if (!hasCeiling) {
+        expBalls = avgBalls;
+      }
+    }
+
+    var canEV = (expRot !== null && rate !== null && rate > 0 &&
+                 exchange !== null && exchange > 0 && expBalls !== null);
+    if (canEV) {
+      var expInvest = expRot / rate * 1000;
+      var expReturn = expBalls * exchange;
+      var ev = expReturn - expInvest;
+      var border = expReturn > 0 ? expRot * 1000 / expReturn : null;
+
+      cards.push(card("期待獲得玉数", fmt(expBalls, 0) + '<span style="font-size:.95rem"> 玉</span>',
+        "円換算 " + fmt(expReturn,0) + "円（交換単価 " + fmt(exchange,2) + "円/玉）"));
+      cards.push(card("期待投資額", fmt(expInvest, 0) + '<span style="font-size:.95rem"> 円</span>',
+        "期待回転数 " + fmt(expRot,0) + "回 ÷ 回転率 " + fmt(rate,1) + "回/1000円 × 1000円"));
+      cards.push(card("期待値（概算）",
+        '<span class="' + cls(ev) + '">' + fmtSigned(ev, 0) + '<span style="font-size:.95rem"> 円</span></span>',
+        "期待獲得玉×交換単価 − 期待投資 ／ 1回転あたり " +
+          (expRot > 0 ? fmtSigned(ev / expRot, 1) + "円" : "—")));
+      if (border !== null) {
+        var diff = rate - border;
+        cards.push(card("ボーダー回転率",
+          fmt(border, 2) + '<span style="font-size:.95rem"> 回/1000円</span>',
+          "現在の回転率 " + fmt(rate,1) + "回/1000円 はボーダー比 " +
+          '<span class="' + cls(diff) + '">' + fmtSigned(diff, 2) + "回</span>（プラスなら期待値プラス側）"));
+      }
+    }
+
+    if (rental !== null && rental > 0 && rate !== null && rate > 0) {
+      cards.push(card("参考：1000円あたり消費玉数（概算）",
+        fmt(rental - 0, 0) + '<span style="font-size:.95rem"> 玉貸し出し</span>',
+        "1回転あたり約 " + fmt(rental / rate, 1) + "玉消費（貸玉 " + fmt(rental,0) + "玉/1000円 ÷ 回転率 " + fmt(rate,1) + "回）"));
+    }
+
+    var html = "";
+    if (cards.length) html += '<div class="cards">' + cards.join("") + '</div>';
+    html += missingBox(missing);
+    if (!cards.length && !missing.length) html = '<p class="sub">数値を入力すると結果が表示されます。</p>';
+    $("p_results").innerHTML = html;
+  }
+
+  /* ---------- スロット計算 ---------- */
+  function calcSlot(){
+    var n = num("s_rotations");
+    var k = num("s_hits");
+    var bet = num("s_bet");
+    var coin = num("s_coin");
+    var ceiling = num("s_ceiling");
+    var hamari = num("s_hamari");
+
+    var settings = [];
+    for (var i = 1; i <= 6; i++) {
+      var px = num("s" + i + "_prob");
+      var payout = num("s" + i + "_payout");
+      settings.push({
+        idx: i,
+        p: (px !== null && px > 0) ? 1 / px : null,
+        payout: (payout !== null && payout > 0) ? payout / 100 : null
+      });
+    }
+    var withProb = settings.filter(function(s){ return s.p !== null; });
+    var withPayout = settings.filter(function(s){ return s.payout !== null; });
+
+    var missing = [];
+    var cards = [];
+
+    /* 実測確率（スペック未入力でも計算可） */
+    if (n !== null && n > 0 && k !== null && k >= 0) {
+      if (k > 0) {
+        cards.push(card("実測の大当たり確率",
+          "1/" + fmt(n / k, 1),
+          fmt(n,0) + "回転で " + fmt(k,0) + "回（" + pct(k / n, 2) + "）"));
+      } else {
+        cards.push(card("実測の大当たり確率", "0回",
+          fmt(n,0) + "回転で大当たり0回"));
+      }
+    } else {
+      missing.push("現在の総回転数と大当たり回数（実測確率・設定推測に必要）");
+    }
+
+    /* 尤度による推測分布 */
+    var weights = {}; // idx -> w
+    var canInfer = (withProb.length > 0 && n !== null && n > 0 && k !== null && k >= 0 && k <= n);
+    if (withProb.length === 0) {
+      missing.push("設定別の大当たり確率（設定推測に必要）");
+    }
+    if (canInfer) {
+      var logL = withProb.map(function(s){
+        return k * Math.log(s.p) + (n - k) * Math.log(1 - s.p);
+      });
+      var maxLog = Math.max.apply(null, logL);
+      var likes = logL.map(function(v){ return Math.exp(v - maxLog); });
+      var sum = likes.reduce(function(a,b){ return a + b; }, 0);
+      withProb.forEach(function(s, j){ weights[s.idx] = likes[j] / sum; });
+
+      var best = withProb.reduce(function(a, b){
+        return weights[b.idx] > weights[a.idx] ? b : a;
+      }, withProb[0]);
+      cards.push(card("最も可能性が高い設定（簡易推測）",
+        "設定" + best.idx + "（" + pct(weights[best.idx], 1) + "）",
+        "大当たり回数の尤度のみ・事前確率均等。示唆演出等は未反映"));
+    }
+
+    /* 分布バーの更新 */
+    settings.forEach(function(s){
+      var bar = $("s" + s.idx + "_bar");
+      var dist = $("s" + s.idx + "_dist");
+      if (Object.prototype.hasOwnProperty.call(weights, s.idx)) {
+        bar.style.width = (weights[s.idx] * 100).toFixed(1) + "%";
+        dist.textContent = pct(weights[s.idx], 1);
+      } else {
+        bar.style.width = "0%";
+        dist.textContent = (s.p === null) ? "確率未入力" : "—";
+      }
+    });
+
+    /* 期待機械割 */
+    var expPayout = null;
+    if (canInfer && withPayout.length > 0) {
+      var wSum = 0, acc = 0;
+      settings.forEach(function(s){
+        if (s.payout !== null && Object.prototype.hasOwnProperty.call(weights, s.idx)) {
+          wSum += weights[s.idx];
+          acc += weights[s.idx] * s.payout;
+        }
+      });
+      if (wSum > 0) {
+        expPayout = acc / wSum;
+        cards.push(card("期待機械割",
+          fmt(expPayout * 100, 2) + '<span style="font-size:.95rem"> %</span>',
+          wSum < 0.999
+            ? "機械割入力済み設定（推測分布の" + pct(wSum,0) + "分）で再正規化した概算"
+            : "推測分布で加重平均"));
+      }
+    }
+    if (withPayout.length === 0) {
+      missing.push("設定別の機械割（期待機械割・期待収支に必要）");
+    } else if (!canInfer && withProb.length > 0) {
+      /* 推測できない理由は総回転数・大当たり回数の不足として既に明記済み */
+    } else if (withProb.length === 0 && withPayout.length > 0) {
+      missing.push("大当たり確率が無いため機械割だけでは期待機械割を推測できません");
+    }
+
+    /* 1000回転あたり期待収支 */
+    if (expPayout !== null) {
+      if (bet !== null && bet > 0) {
+        var per1000Coins = 1000 * bet * (expPayout - 1);
+        var detail = "1000 × ベット" + fmt(bet,0) + "枚 × (期待機械割 " + fmt(expPayout*100,2) + "% − 100%)";
+        if (coin !== null && coin > 0) {
+          detail += " ／ 円換算 " + fmtSigned(per1000Coins * coin, 0) + "円（交換単価 " + fmt(coin,2) + "円/枚・概算）";
+        }
+        cards.push(card("1000回転あたり期待収支",
+          '<span class="' + cls(per1000Coins) + '">' + fmtSigned(per1000Coins, 0) + '<span style="font-size:.95rem"> 枚</span></span>',
+          detail));
+        if (coin === null || coin <= 0) missing.push("交換単価（円換算に必要）");
+      } else {
+        missing.push("1回転のベット枚数（期待収支に必要）");
+      }
+    }
+
+    /* 天井まで */
+    var hasCeiling = (ceiling !== null && ceiling > 0);
+    if (hasCeiling && hamari !== null) {
+      var remaining = Math.max(0, ceiling - hamari);
+      cards.push(card("天井残り回転数", fmt(remaining, 0) + '<span style="font-size:.95rem"> 回</span>',
+        "天井 " + fmt(ceiling,0) + "回 − ハマり " + fmt(hamari,0) + "回"));
+
+      if (canInfer) {
+        var pCeiling = 0, expRot = 0;
+        withProb.forEach(function(s){
+          var w = weights[s.idx];
+          var pc = Math.pow(1 - s.p, remaining);
+          pCeiling += w * pc;
+          expRot += w * (remaining === 0 ? 0 : (1 - pc) / s.p);
+        });
+        cards.push(card("天井到達確率（推測分布による加重平均）", pct(pCeiling, 1),
+          "天井までに当たる確率 " + pct(1 - pCeiling, 1)));
+        cards.push(card("当たるか天井までの期待回転数", fmt(expRot, 0) + '<span style="font-size:.95rem"> 回</span>',
+          "設定ごとの期待回転数を推測分布で加重平均"));
+
+        if (expPayout !== null && bet !== null && bet > 0) {
+          var ceilCoins = expRot * bet * (expPayout - 1);
+          var cDetail = "期待回転数 " + fmt(expRot,0) + "回 × ベット" + fmt(bet,0) +
+                        "枚 × (期待機械割 − 100%)。天井恩恵の上乗せは未反映の概算";
+          if (coin !== null && coin > 0) {
+            cDetail += " ／ 円換算 " + fmtSigned(ceilCoins * coin, 0) + "円";
+          }
+          cards.push(card("天井までの期待収支（概算）",
+            '<span class="' + cls(ceilCoins) + '">' + fmtSigned(ceilCoins, 0) + '<span style="font-size:.95rem"> 枚</span></span>',
+            cDetail));
+        } else if (expPayout === null) {
+          missing.push("期待機械割（天井までの期待収支に必要）");
+        }
+      } else {
+        missing.push("設定別の大当たり確率と履歴（天井到達確率・天井までの期待収支に必要）");
+      }
+    } else if (hasCeiling && hamari === null) {
+      missing.push("現在のハマり回転数（天井残りの計算に必要）");
+    }
+
+    var html = "";
+    if (cards.length) html += '<div class="cards">' + cards.join("") + '</div>';
+    html += missingBox(missing);
+    if (!cards.length && !missing.length) html = '<p class="sub">数値を入力すると結果が表示されます。</p>';
+    $("s_results").innerHTML = html;
+  }
+
+  /* ---------- 例入力 ---------- */
+  function setValues(map){
+    Object.keys(map).forEach(function(id){
+      var el = $(id);
+      if (el) el.value = map[id];
+    });
+    save(); calcPachinko(); calcSlot();
+  }
+  $("p_example").addEventListener("click", function(){
+    setValues({
+      p_prob: 319.7, p_ceiling: 950, p_current: 600, p_rate: 18,
+      p_rental: 250, p_exchange: 3.57, p_avg_balls: 4500, p_ceiling_balls: ""
+    });
+  });
+  $("s_example").addEventListener("click", function(){
+    setValues({
+      s1_prob: 220, s1_payout: 97.0,
+      s2_prob: 210, s2_payout: 98.5,
+      s3_prob: 195, s3_payout: 100.5,
+      s4_prob: 180, s4_payout: 103.0,
+      s5_prob: 165, s5_payout: 106.0,
+      s6_prob: 150, s6_payout: 110.0,
+      s_rotations: 3000, s_hits: 18, s_bet: 3, s_coin: 20,
+      s_ceiling: 800, s_hamari: 500
+    });
+  });
+
+  /* ---------- リセット ---------- */
+  $("reset-all").addEventListener("click", function(){
+    if (!window.confirm("入力内容と保存データをすべて消します。よろしいですか？")) return;
+    allInputs().forEach(function(el){ el.value = ""; });
+    try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
+    calcPachinko(); calcSlot();
+  });
+
+  /* ---------- 初期化 ---------- */
+  restore();
+  allInputs().forEach(function(el){
+    el.addEventListener("input", function(){
+      save(); calcPachinko(); calcSlot();
+    });
+  });
+  calcPachinko();
+  calcSlot();
+})();
+</script>
+</body>
+</html>
