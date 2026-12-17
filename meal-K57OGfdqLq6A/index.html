@@ -57,10 +57,11 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <li>8桁コードでログインできるようにしました</li>
 <li>ログイン画面にログイン方法変更のお知らせを表示</li>
 <li>相談フォームを追加</li>
+<li>今日の提案が登録した食事内容を参照してアドバイスするようにしました</li>
 </ul>
 </details>
 <script>
-(function(){var v="2026-12-17-4",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
+(function(){var v="2026-12-17-5",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
 d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",v+(d.open?":open":":closed"));}catch(e){}});})();
 </script>
 
@@ -514,6 +515,41 @@ function buildAdvice(input){
   const carbPerKg=weight>0?carbs/weight:0;
 
   const now=[],food=[],rhythm=[],training=[];
+  // 登録した食事内容への言及（直近の食事・PFC・区分・繰り返し）
+  const mealName=x=>String(x.name||"食事").trim()||"食事";
+  if(dayMeals.length){
+    const last=dayMeals[dayMeals.length-1];
+    const lastP=Math.round(Number(last.protein_g||0)), lastCal=Math.round(Number(last.calories||0));
+    now.push(`直近は${last.meal_type||"食事"}の「${mealName(last)}」（約${lastCal}kcal）で、タンパク質を約${lastP}g取れています。${lastP>=20?"1食分のタンパク質としてはしっかり入っています。":lastP>=10?"あと少し足すと1食20g前後に届きます。":"次の食事ではタンパク質源を1品足すと整えやすくなります。"}`);
+    const top=[...dayMeals].sort((a,b)=>Number(b.protein_g||0)-Number(a.protein_g||0))[0];
+    if(top&&top!==last&&Number(top.protein_g||0)>=20) now.push(`今日いちばんタンパク質が取れているのは${top.meal_type||"食事"}の「${mealName(top)}」（約${Math.round(Number(top.protein_g||0))}g）です。この形をほかの食事でも意識すると分けやすくなります。`);
+  }else if(isToday){
+    now.push("今日はまだ食事の記録がありません。食べたものを登録すると、その内容に合わせた提案に切り替わります。");
+  }
+  const macroCal=protein*4+fat*9+carbs*4;
+  if(macroCal>=400){
+    const pRatio=protein*4/macroCal, fRatio=fat*9/macroCal, cRatio=carbs*4/macroCal;
+    food.push(`今日のPFCバランスは、タンパク質 約${Math.round(pRatio*100)}%／脂質 約${Math.round(fRatio*100)}%／炭水化物 約${Math.round(cRatio*100)}%です。`);
+    if(fRatio>0.35) food.push("脂質が多めの流れです。次の食事は揚げ物や脂の多い肉を避けて、焼き魚・鶏むね・豆腐・卵などに寄せると、タンパク質を保ちながら整えられます。");
+    if(cRatio>0.65&&pRemain>0) food.push("炭水化物に寄っています。次の食事は主食を少し控えめにして、その分を肉・魚・卵・大豆製品に回すとバランスが取りやすくなります。");
+    if(pRatio<0.15&&pRemain>0) food.push("タンパク質の割合が低めです。食事ごとに「主菜を1品」決める形にすると、無理なく割合を上げられます。");
+    if(fRatio<0.15&&intake>1000) food.push("脂質がかなり少なめです。魚や卵、ナッツ、オリーブオイルなどを少量入れると、食事の満足感と栄養の幅を保ちやすくなります。");
+  }
+  const typeCount={};dayMeals.forEach(x=>{typeCount[x.meal_type]=(typeCount[x.meal_type]||0)+1});
+  const snackCal=sum(dayMeals.filter(x=>x.meal_type==="間食"),"calories");
+  if((typeCount["間食"]||0)>=2||(intake>0&&snackCal/intake>0.25)) food.push(`間食が${typeCount["間食"]||0}件・約${Math.round(snackCal)}kcalあります。間食をタンパク質寄り（ヨーグルト、プロテイン、ゆで卵等）に変えると、同じカロリーでも目的に近づきます。`);
+  if(isToday&&hour>=14&&!types.has("昼食")&&dayMeals.length) food.push("昼食の記録がありません。抜くと夕食で一度に詰め込みやすくなるので、軽くてもタンパク質を含むものを入れるのがおすすめです。");
+  if(dayMeals.length>=2&&protein>0){
+    const maxMealP=Math.max(...dayMeals.map(x=>Number(x.protein_g||0)));
+    if(maxMealP/protein>0.6) food.push("タンパク質が1食に寄っています。朝・昼・夕に20〜40gずつ分ける形にすると、1日を通して使いやすくなります。");
+  }
+  const nameCount={};dayMeals.forEach(x=>{const k=mealName(x).replace(/\s+/g,"");nameCount[k]=(nameCount[k]||0)+1});
+  const repeated=Object.entries(nameCount).filter(([,c])=>c>=2).sort((a,b)=>b[1]-a[1])[0];
+  if(repeated) food.push(`「${repeated[0]}」が今日${repeated[1]}回出ています。同じ食品が続くと栄養が偏りやすいので、次は主菜や主食を変えてみてください。`);
+  const allNames=dayMeals.map(mealName).join(" ");
+  if(/揚げ|唐揚げ|フライ|天ぷら|とんかつ|コロッケ/.test(allNames)) food.push("揚げ物が入っている日です。次の食事は焼く・蒸す・煮る調理に寄せて、野菜や汁物を足すと整えやすくなります。");
+  if(/ラーメン|うどん|そば|パスタ|焼きそば|チャーハン|丼/.test(allNames)&&pRemain>0) food.push("麺類・丼ものは炭水化物中心になりやすいので、次は主菜と野菜を先に決める形がおすすめです。");
+  if(/ケーキ|チョコ|クッキー|アイス|プリン|ドーナツ|菓子パン/.test(allNames)) food.push("甘いものが入っています。次は甘い飲み物や追加の間食を控えめにすると、収支を戻しやすくなります。");
   // タンパク質
   if(pRemain>0){
     if(perMeal>40) now.push(`タンパク質は今日あと約${Math.round(pRemain)}gで下限（${pLow}g）に届きます。残り${remainingMeals}食で全部を埋めるのは無理があるので、今日は1食20〜40g程度を上限に補い、明日は朝から分けて入れる計画にしてください。`);
@@ -534,7 +570,7 @@ function buildAdvice(input){
   else if(pRemain>=15) food.push("タンパク質の不足はあと少しです。例：卵1個（約6g）＋ヨーグルト（約10g）、納豆1パック（約8g）＋牛乳200ml（約7g）などで届きます。");
   else if(pRemain>0) food.push("タンパク質はあと少量です。牛乳200ml（約7g）やチーズ、豆乳などで無理なく届きます。");
   if(calRemain>=400&&!highBf) food.push("カロリーも不足しています。主食を1品追加（ごはん普通盛り約250kcal、おにぎり1個約180〜220kcal）すると、筋トレの回復に必要なエネルギーを確保しやすくなります。");
-  if(fatRatio>0.35&&intake>800) food.push(`脂質の割合が高めです（摂取カロリーの約${Math.round(fatRatio*100)}%）。揚げ物や脂の多い肉を、焼き魚・鶏むね・豆腐などに置き換えると、タンパク質を保ちながら収支を整えられます。`);
+  if(fatRatio>0.35&&intake>800&&macroCal<400) food.push(`脂質の割合が高めです（摂取カロリーの約${Math.round(fatRatio*100)}%）。揚げ物や脂の多い肉を、焼き魚・鶏むね・豆腐などに置き換えると、タンパク質を保ちながら収支を整えられます。`);
   if(todayStrength.length&&carbPerKg<3) food.push("今日は筋トレ日で炭水化物が少なめです。トレーニング前後に主食（おにぎり、パン、麺類など）を入れると、練習の質と回復の両方を支えやすくなります。");
   if(!types.has("朝食")&&isToday&&hour>=10) food.push("朝食の記録がありません。朝にタンパク質20g前後（卵＋ヨーグルト、納豆ごはん等）を入れると、1日のタンパク質を分けやすくなります。");
   if(!food.length) food.push("今日の記録は大きな不足が見当たりません。水分をこまめに取り、次の食事もタンパク質20〜40gを意識すれば十分です。");
