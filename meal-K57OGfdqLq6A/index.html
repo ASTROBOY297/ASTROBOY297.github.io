@@ -51,7 +51,7 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <li>体重記録とグラフ、週間レポートを追加</li>
 <li>お気に入りワンタップ追加を追加</li>
 <li>バーコード読み取りを追加</li>
-<li>6桁コードでログインできるようにしました</li>
+<li>8桁コードでログインできるようにしました</li>
 <li>ログイン画面にログイン方法変更のお知らせを表示</li>
 </ul>
 </details>
@@ -63,15 +63,15 @@ d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",
 <section class="card" id="authCard">
 <h2 id="authTitle">ログイン</h2>
 <div id="loginBox">
-<div class="alert" role="note" style="margin-bottom:12px">お知らせ：ログイン方法が変わりました。メールで届く6桁コードを入力してログインできます。リンクからも今までどおりログインできます。</div>
-<p class="meta">メールアドレスを入力すると、ログイン用リンクと6桁コードが届きます。初めての方も同じ手順で登録できます。パスワードは不要です。</p>
+<div class="alert" role="note" style="margin-bottom:12px">お知らせ：ログイン方法が変わりました。メールで届く8桁コードを入力してログインできます。リンクからも今までどおりログインできます。</div>
+<p class="meta">メールアドレスを入力すると、ログイン用リンクと8桁コードが届きます。初めての方も同じ手順で登録できます。パスワードは不要です。</p>
 <label for="email">メールアドレス</label>
 <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
 <div style="height:10px"></div>
 <button class="primary" id="loginBtn">ログインリンク／コードを送る</button>
 <div style="height:14px"></div>
-<label for="otpCode">6桁コード（メールに記載）</label>
-<input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+<label for="otpCode">8桁コード（メールに記載）</label>
+<input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="12345678">
 <div style="height:10px"></div>
 <button class="secondary" id="otpBtn">コードでログイン</button>
 <p class="meta" style="margin-top:10px">コードの有効期限は1時間です。メールが届かない場合は、迷惑メールフォルダを確認し、数分待ってから再送してください。アプリ内スペースでは、リンクではなくコード入力でログインしてください。</p>
@@ -271,7 +271,7 @@ $("loginBtn").onclick=async()=>{
     const m=/rate|limit|too many/i.test(error.message)?"送信回数の上限に達しました。1時間ほど待ってから試してください。":("送信できませんでした: "+error.message);
     setMsg("authMsg",m,"error");
   }else{
-    setMsg("authMsg","ログインリンクと6桁コードを送りました。メールを確認してください。","ok");
+    setMsg("authMsg","ログインリンクと8桁コードを送りました。メールを確認してください。","ok");
     $("otpCode").focus();
   }
 };
@@ -279,7 +279,7 @@ $("otpBtn").onclick=async()=>{
   const email=$("email").value.trim();
   const token=$("otpCode").value.trim();
   if(!email){setMsg("authMsg","メールアドレスを入力してください。","error");return}
-  if(!/^\d{6}$/.test(token)){setMsg("authMsg","6桁の数字コードを入力してください。","error");return}
+  if(!/^\d{8}$/.test(token)){setMsg("authMsg","8桁の数字コードを入力してください。","error");return}
   $("otpBtn").disabled=true;
   const {error}=await sb.auth.verifyOtp({email,token,type:"email"});
   $("otpBtn").disabled=false;
