@@ -39,11 +39,9 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <h1>食事管理</h1>
 <p class="sub">食事写真をAIで解析してカロリーを記録。運動の消費カロリーと合わせて、毎日の収支を見える化します。記録はログインした本人だけが見られます。</p>
 
-<section class="card hidden" id="patchCard" style="position:relative">
-<button class="secondary small" id="patchClose" aria-label="更新履歴を閉じる" style="position:absolute;top:10px;right:10px;padding:4px 10px">×</button>
-<h2 style="margin-bottom:2px">更新履歴</h2>
-<p class="meta" style="margin:0 0 8px">2026-12-17</p>
-<ul style="margin:0;padding-left:20px;font-size:14px">
+<details class="card" id="patchCard" open>
+<summary style="cursor:pointer;font-size:18px;font-weight:700;list-style-position:outside">更新履歴 <span class="meta" style="font-weight:400">（2026-12-17）</span></summary>
+<ul style="margin:10px 0 0;padding-left:20px;font-size:14px">
 <li>写真からカロリー・栄養をAI解析する機能を追加</li>
 <li>商品名から栄養を調べる機能を追加</li>
 <li>筋トレ記録とタンパク質の目安を追加</li>
@@ -54,10 +52,10 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <li>お気に入りワンタップ追加を追加</li>
 <li>バーコード読み取りを追加</li>
 </ul>
-</section>
+</details>
 <script>
-(function(){var v="2026-12-17-1";try{if(localStorage.getItem("mealPatchNote")!==v){document.getElementById("patchCard").classList.remove("hidden");}}catch(e){document.getElementById("patchCard").classList.remove("hidden");}
-document.getElementById("patchClose").addEventListener("click",function(){document.getElementById("patchCard").classList.add("hidden");try{localStorage.setItem("mealPatchNote",v);}catch(e){}});})();
+(function(){var v="2026-12-17-1",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
+d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",v+(d.open?":open":":closed"));}catch(e){}});})();
 </script>
 
 <section class="card" id="authCard">
