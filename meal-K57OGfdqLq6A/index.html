@@ -155,7 +155,8 @@ const SUPABASE_URL = "https://crrrbxjntvpflfbjdkbp.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNycnJieGpudHZwZmxmYmpka2JwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NjAwODIsImV4cCI6MjExMzAzNjA4Mn0.PPB0fb-d_cEevaRsyEYA_QcWGZmaH4d09_knjoDMCCs";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
-let user = null, profile = null, meals = [], exercises = [], editingMealId = null, editingExerciseId = null, photoData = null;
+let user = null, profile = null, meals = [], exercises = [], editingMealId = null, editingExerciseId = null, photoData = null, aiRemaining = null;
+const AI_DAILY_LIMIT = 20;
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function localDate(d=new Date()){const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,10)}
@@ -222,7 +223,30 @@ $("exerciseKind").addEventListener("change",()=>{
   toggleStrengthFields();updateExercisePreview();
 });
 
-async function loadAll(){await loadProfile();await loadRecords();}
+async function loadAll(){await loadProfile();await loadRecords();await loadAiUsage();}
+function todayInTokyo(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
+function updateAiButtons(){
+  const a=$("analyzeBtn"),t=$("textSearchBtn");
+  if(aiRemaining==null){
+    a.disabled=false;a.textContent="写真をAIで解析する（1日20回まで）";
+    t.disabled=false;t.textContent="商品名から栄養を調べる（AI推定・1日20回まで）";
+  }else if(aiRemaining<=0){
+    a.disabled=true;a.textContent="本日のAI解析は上限に達しました（写真解析）";
+    t.disabled=true;t.textContent="本日のAI解析は上限に達しました（商品名検索）";
+  }else{
+    a.disabled=false;a.textContent=`写真をAIで解析する（本日あと${aiRemaining}回）`;
+    t.disabled=false;t.textContent=`商品名から栄養を調べる（AI推定・本日あと${aiRemaining}回）`;
+  }
+}
+async function loadAiUsage(){
+  if(!user){aiRemaining=null;updateAiButtons();return}
+  try{
+    const {data,error}=await sb.from("analysis_usage").select("count").eq("user_id",user.id).eq("usage_date",todayInTokyo()).maybeSingle();
+    if(error)throw error;
+    aiRemaining=Math.max(0,AI_DAILY_LIMIT-Number(data?.count??0));
+  }catch(_){aiRemaining=null}
+  updateAiButtons();
+}
 async function loadProfile(){
   const {data,error}=await sb.from("profiles").select("*").eq("user_id",user.id).maybeSingle();
   if(error){setMsg("profileMsg","プロファイルを読み込めませんでした。サーバー側設定が未完了の可能性があります。","error");return}
@@ -559,12 +583,14 @@ async function analyzePhoto(){
   $("analyzeBtn").disabled=true;$("analyzeBtn").textContent="AIで解析しています…";setMsg("analyzeMsg","写真を解析しています。数秒かかることがあります…");
   try{
     const data=await invokeAnalyze(photoData);
+    if(data.remainingToday!=null)aiRemaining=Math.max(0,Number(data.remainingToday));
     applyNutrition(data);
     const remain=(data.remainingToday!=null)?`（本日の残り${data.remainingToday}回）`:"";
     setMsg("analyzeMsg","解析結果を入力しました"+remain+"。推定値なので、量やカロリーを確認・修正してから保存してください。","ok");
   }catch(e){
     setMsg("analyzeMsg","写真を解析できませんでした（"+e.message+"）。商品名・料理名を書いて「商品名から栄養を調べる」を使うか、手入力で記録できます。","error");
-  }finally{$("analyzeBtn").disabled=false;$("analyzeBtn").textContent="写真をAIで解析する（1日20回まで）"}
+    await loadAiUsage();
+  }finally{updateAiButtons()}
 }
 async function searchByName(){
   if(!user){setMsg("textSearchMsg","ログインが必要です。","error");return}
@@ -573,12 +599,14 @@ async function searchByName(){
   $("textSearchBtn").disabled=true;$("textSearchBtn").textContent="調べています…";setMsg("textSearchMsg","商品名から栄養を調べています…");
   try{
     const data=await invokeAnalyze({mode:"text",query});
+    if(data.remainingToday!=null)aiRemaining=Math.max(0,Number(data.remainingToday));
     applyNutrition(data);
     const remain=(data.remainingToday!=null)?`（本日の残り${data.remainingToday}回）`:"";
     setMsg("textSearchMsg","一般的な栄養の推定を入力しました"+remain+"。実際の商品表示と違うことがあるので、確認・修正してから保存してください。","ok");
   }catch(e){
     setMsg("textSearchMsg","調べられませんでした（"+e.message+"）。カロリーなどを手入力で記録できます。","error");
-  }finally{$("textSearchBtn").disabled=false;$("textSearchBtn").textContent="商品名から栄養を調べる（AI推定・1日20回まで）"}
+    await loadAiUsage();
+  }finally{updateAiButtons()}
 }
 init();
 </script>
