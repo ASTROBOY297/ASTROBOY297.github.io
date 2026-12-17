@@ -8,10 +8,13 @@
 <title>ドッカンバトル ガチャシミュレーション</title>
 <meta name="description" content="聖龍祭・ドッカンフェス特別・ドッカンフェス通常のガチャシミュレーション。1体ごとに独立抽選、補正なし。">
 <style>
+/* Design tokens: Open Props (MIT License, Copyright (c) Adam Argyle) - subset copied inline, no CDN. See DESIGN.md */
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#30363d;--text:#e6edf3;--muted:#9da7b3;--size-1:.25rem;--size-2:.5rem;--size-3:1rem;--size-4:1.25rem;--size-5:1.5rem;--size-7:2rem;--size-8:3rem;--radius-1:2px;--radius-2:5px;--radius-3:1rem;--radius-round:1e5px;--border-size-1:1px;--shadow-color:220 3% 15%;--shadow-strength:1%;--shadow-2:0 3px 5px -2px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 4%)),0 7px 14px -5px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 6%))}
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --bg: #0d1117; --panel: #161b22; --panel2: #1c2330; --border: #30363d;
-    --text: #e6edf3; --muted: #9aa7b4; --accent: #f0b429; --accent2: #7c5cff;
+    --bg: var(--bg); --panel: var(--panel); --panel2: #1c2330; --border: var(--border);
+    --text: var(--text); --muted: #9aa7b4; --accent: #f0b429; --accent2: #7c5cff;
     --ssr: #f0b429; --sr: #58a6ff; --r: #b08d57; --good: #3fb950;
   }
   body {

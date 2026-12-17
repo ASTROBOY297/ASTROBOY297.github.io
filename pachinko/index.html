@@ -8,9 +8,12 @@
 <title>パチンコ・スロット履歴計算（手入力版）</title>
 <meta name="description" content="パチンコの天井残り・到達確率・期待値・ボーダー回転率と、スロットの設定推測分布・期待機械割・期待収支を手入力で計算するツールです。">
 <style>
+/* Design tokens: Open Props (MIT License, Copyright (c) Adam Argyle) - subset copied inline, no CDN. See DESIGN.md */
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#30363d;--text:#e6edf3;--muted:#9da7b3;--size-1:.25rem;--size-2:.5rem;--size-3:1rem;--size-4:1.25rem;--size-5:1.5rem;--size-7:2rem;--size-8:3rem;--radius-1:2px;--radius-2:5px;--radius-3:1rem;--radius-round:1e5px;--border-size-1:1px;--shadow-color:220 3% 15%;--shadow-strength:1%;--shadow-2:0 3px 5px -2px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 4%)),0 7px 14px -5px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 6%))}
+
   :root{
-    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#30363d;
-    --text:#e6edf3; --muted:#9aa7b4; --accent:#f0b429; --accent2:#58a6ff;
+    --bg:var(--bg); --panel:var(--panel); --panel2:#1c2330; --border:var(--border);
+    --text:var(--text); --muted:#9aa7b4; --accent:#f0b429; --accent2:#58a6ff;
     --good:#3fb950; --bad:#f85149; --warn:#d29922;
     --radius:14px;
   }
@@ -97,7 +100,7 @@
     -webkit-appearance:none;appearance:none;
   }
   td input:focus{outline:2px solid var(--accent2);outline-offset:1px}
-  .bar-wrap{background:#0d1117;border:1px solid var(--border);border-radius:6px;height:14px;min-width:70px;overflow:hidden}
+  .bar-wrap{background:var(--bg);border:1px solid var(--border);border-radius:6px;height:14px;min-width:70px;overflow:hidden}
   .bar{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0%}
   .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
   footer{color:var(--muted);font-size:.85rem;margin-top:24px;border-top:1px solid var(--border);padding-top:14px}
