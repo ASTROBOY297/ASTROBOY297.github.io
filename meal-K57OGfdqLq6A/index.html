@@ -58,6 +58,12 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <div id="weekChart"></div>
 </section>
 
+<section class="card" id="muscleCard">
+<h2>筋トレ・タンパク質の目安</h2>
+<div id="muscleSummary"><p class="meta">プロファイルと食事・運動の記録から表示します。</p></div>
+<p class="meta">筋増加量はごく粗い目安です。一般的な上限目安は初心者で月0.5〜1kg、中級者で月0.25〜0.5kg程度、上級者はさらに緩やかになります。タンパク質は体重1kgあたり1.6〜2.2gが目安です。医療・専門的助言ではありません。</p>
+</section>
+
 <section class="card" id="profileCard">
 <div class="row"><h2 class="grow" style="margin:0">プロファイル</h2><button class="secondary small hidden" id="editProfileBtn">設定を変更</button></div>
 <div id="profileSummary" class="hidden" style="margin-top:10px"></div>
@@ -68,6 +74,7 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <div><label>体重（kg）</label><input id="weight" type="number" min="20" max="300" step="0.1"></div>
 <div><label>年齢</label><input id="age" type="number" min="1" max="120"></div>
 <div><label>性別</label><select id="sex"><option value="male">男性</option><option value="female">女性</option><option value="other">その他</option></select></div>
+<div><label>筋トレ経験レベル</label><select id="experience"><option value="beginner">初心者（〜1年）</option><option value="intermediate">中級者（1〜3年）</option><option value="advanced">上級者（3年〜）</option></select></div>
 <div class="wide"><label>活動レベル</label><select id="activity">
 <option value="1.2">ほぼ運動しない（デスクワーク中心）</option>
 <option value="1.375">軽い運動（週1〜3回）</option>
@@ -115,11 +122,20 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <div class="grid">
 <div><label>日付</label><input id="exerciseDate" type="date"></div>
 <div><label>種目</label><select id="exerciseKind">
-<option value="3.5">ウォーキング</option><option value="9.8">ランニング</option><option value="5.0">筋トレ</option>
-<option value="6.8">自転車</option><option value="8.0">水泳</option><option value="2.5">ヨガ</option><option value="4.0">その他</option>
+<option value="3.5" data-kind="walk">ウォーキング</option><option value="9.8" data-kind="run">ランニング</option><option value="5.0" data-kind="strength">筋トレ</option>
+<option value="6.8" data-kind="bike">自転車</option><option value="8.0" data-kind="swim">水泳</option><option value="2.5" data-kind="yoga">ヨガ</option><option value="4.0" data-kind="other">その他</option>
 </select></div>
 <div><label>種目名（その他・自由入力）</label><input id="exerciseName" placeholder="例：ウォーキング"></div>
 <div><label>時間（分）</label><input id="exerciseMinutes" type="number" min="1" step="1"></div>
+</div>
+<div id="strengthFields" class="hidden" style="margin-top:12px">
+<div class="grid">
+<div><label>部位</label><select id="strengthPart"><option>胸</option><option>背中</option><option>脚</option><option>肩</option><option>腕</option><option>全身</option></select></div>
+<div><label>強度</label><select id="strengthIntensity"><option value="3.5">軽め（METs 3.5）</option><option value="5.0" selected>普通（METs 5.0）</option><option value="6.0">きつめ（METs 6.0）</option></select></div>
+<div><label>セット数</label><input id="strengthSets" type="number" min="1" step="1" placeholder="例：12"></div>
+<div><label>扱った重量（kg・任意）</label><input id="strengthLoad" type="number" min="0" step="0.5" placeholder="例：60"></div>
+</div>
+<p class="meta">部位・強度・セット数・重量は、運動名に付記して保存します。</p>
 </div>
 <p class="meta" id="exercisePreview">消費カロリーは METs × 体重 × 時間 で計算します。</p>
 <div class="row"><button class="primary grow" id="saveExerciseBtn">運動を保存</button><button class="secondary hidden" id="cancelExerciseEditBtn">編集をやめる</button></div>
@@ -154,10 +170,18 @@ function calculateBmr(p){
 }
 function dailyTarget(p){return p ? calculateBmr(p)*Number(p.activity_level||1.2) : 0}
 function exerciseCalories(mets,weightKg,minutes){return mets*weightKg*(minutes/60)}
+function calculateBmi(p){if(!p)return 0;const m=Number(p.height_cm)/100;return m>0?Number(p.weight_kg)/(m*m):0}
+function estimateBodyFat(p){if(!p)return 0;const sexFactor=p.sex==="male"?1:p.sex==="female"?0:0.5;const v=1.2*calculateBmi(p)+0.23*Number(p.age)-10.8*sexFactor-5.4;return Math.min(60,Math.max(3,v))}
+function experienceLevel(){return localStorage.getItem("mealExperienceLevel")||"beginner"}
+const EXPERIENCE_LABELS={beginner:"初心者",intermediate:"中級者",advanced:"上級者"};
+function isStrengthKind(){return $("exerciseKind").selectedOptions[0]?.dataset.kind==="strength"}
+function currentMets(){return isStrengthKind()?parseFloat($("strengthIntensity").value):parseFloat($("exerciseKind").value)}
+function toggleStrengthFields(){$("strengthFields").classList.toggle("hidden",!isStrengthKind())}
 
 async function init(){
   const today=localDate();
   ["targetDate","mealDate","exerciseDate"].forEach(id=>$(id).value=today);
+  $("experience").value=experienceLevel();toggleStrengthFields();
   const {data}=await sb.auth.getSession();
   await setUser(data.session?.user||null);
   sb.auth.onAuthStateChange(async (_e,session)=>{await setUser(session?.user||null)});
@@ -189,10 +213,10 @@ $("textSearchBtn").onclick=searchByName;
 $("editProfileBtn").onclick=()=>{showProfileForm(true)};
 $("cancelProfileBtn").onclick=()=>{showProfileForm(false);setMsg("profileMsg","")};
 $("photo").onchange=preparePhoto;
-["exerciseKind","exerciseMinutes"].forEach(id=>$(id).addEventListener("input",updateExercisePreview));
+["exerciseKind","exerciseMinutes","strengthPart","strengthIntensity","strengthSets","strengthLoad"].forEach(id=>$(id).addEventListener("input",updateExercisePreview));
 $("exerciseKind").addEventListener("change",()=>{
   if($("exerciseKind").selectedOptions[0].textContent!=="その他") $("exerciseName").value=$("exerciseKind").selectedOptions[0].textContent;
-  updateExercisePreview();
+  toggleStrengthFields();updateExercisePreview();
 });
 
 async function loadAll(){await loadProfile();await loadRecords();}
@@ -216,7 +240,7 @@ function renderProfile(){
   $("cancelProfileBtn").classList.toggle("hidden",!has);
   if(has){
     const sexLabel=profile.sex==="male"?"男性":profile.sex==="female"?"女性":"その他";
-    $("profileSummary").innerHTML=`<div class="meta">身長 ${Number(profile.height_cm)}cm　体重 ${Number(profile.weight_kg)}kg　${Number(profile.age)}歳　${sexLabel}<br>活動レベル：${esc(ACTIVITY_LABELS[String(profile.activity_level)]||profile.activity_level)}</div>`;
+    $("profileSummary").innerHTML=`<div class="meta">身長 ${Number(profile.height_cm)}cm　体重 ${Number(profile.weight_kg)}kg　${Number(profile.age)}歳　${sexLabel}<br>活動レベル：${esc(ACTIVITY_LABELS[String(profile.activity_level)]||profile.activity_level)}　筋トレ経験：${EXPERIENCE_LABELS[experienceLevel()]||"初心者"}<br>BMI ${calculateBmi(profile).toFixed(1)}／体脂肪率目安 約${estimateBodyFat(profile).toFixed(1)}%<br><span>体脂肪率は身長・体重・年齢・性別からの推定（Deurenberg式）で、体組成計の実測とは差が出ます。</span></div>`;
   }
 }
 function showProfileForm(show){
@@ -225,7 +249,7 @@ function showProfileForm(show){
   $("editProfileBtn").classList.toggle("hidden",show||!profile);
   $("cancelProfileBtn").classList.toggle("hidden",!show||!profile);
   if(show&&profile){
-    $("height").value=profile.height_cm;$("weight").value=profile.weight_kg;$("age").value=profile.age;$("sex").value=profile.sex;$("activity").value=String(profile.activity_level);
+    $("height").value=profile.height_cm;$("weight").value=profile.weight_kg;$("age").value=profile.age;$("sex").value=profile.sex;$("activity").value=String(profile.activity_level);$("experience").value=experienceLevel();
   }
 }
 async function saveProfile(){
@@ -233,6 +257,7 @@ async function saveProfile(){
   if(!(payload.height_cm>0&&payload.weight_kg>0&&payload.age>0)){setMsg("profileMsg","身長・体重・年齢を入力してください。","error");return}
   const {data,error}=await sb.from("profiles").upsert(payload).select().single();
   if(error){setMsg("profileMsg","保存できませんでした: "+error.message,"error");return}
+  localStorage.setItem("mealExperienceLevel",$("experience").value);
   profile=data;renderProfile();setMsg("profileMsg","プロファイルを保存しました。","ok");updateExercisePreview();renderDashboard();
 }
 async function loadRecords(){
@@ -263,6 +288,37 @@ function renderDashboard(){
     const ex=exercises.filter(x=>x.exercise_date===d).reduce((s,x)=>s+Number(x.calories||0),0);
     return `<div class="barRow"><span>${d.slice(5).replace("-","/")}</span><div class="track"><div class="fill ${target&&v>target?"over":""}" style="width:${Math.min(100,v/max*100)}%"></div></div><span>${Math.round(v)} / -${Math.round(ex)}</span></div>`;
   }).join("");
+  renderMuscle(date);
+}
+function renderMuscle(date){
+  const box=$("muscleSummary");
+  if(!profile){box.innerHTML='<p class="meta">プロファイルを登録すると、タンパク質の目安と筋増加量の目安を表示します。</p>';return}
+  const weight=Number(profile.weight_kg);
+  const protein=meals.filter(x=>x.meal_date===date).reduce((sum,x)=>sum+Number(x.protein_g||0),0);
+  const perKg=weight>0?protein/weight:0;
+  const targetLow=weight*1.6,targetHigh=weight*2.2;
+  const sufficiency=targetLow>0?Math.round(protein/targetLow*100):0;
+  const isStrength=x=>String(x.name||"").includes("筋トレ");
+  const todayStrength=exercises.filter(x=>x.exercise_date===date&&isStrength(x));
+  const weekStart=addDays(date,-6);
+  const weekStrength=exercises.filter(x=>x.exercise_date>=weekStart&&x.exercise_date<=date&&isStrength(x));
+  const todayCal=todayStrength.reduce((sum,x)=>sum+Number(x.calories||0),0);
+  const todayMin=todayStrength.reduce((sum,x)=>sum+Number(x.minutes||0),0);
+  const level=experienceLevel();
+  const monthlyBase=level==="beginner"?0.75:level==="intermediate"?0.375:0.15;
+  const freqFactor=Math.min(1,weekStrength.length/3);
+  const intensityFactor=weekStrength.length?weekStrength.reduce((sum,x)=>sum+(String(x.name).includes("きつめ")?1.1:String(x.name).includes("軽め")?0.85:1),0)/weekStrength.length:1;
+  const proteinFactor=protein>0?Math.min(1,Math.max(0.5,perKg/1.6)):0.7;
+  const monthly=monthlyBase*freqFactor*intensityFactor*proteinFactor;
+  const weeklyG=monthly/4.33*1000;
+  const estimateText=weekStrength.length?`週あたり筋増加目安 約${Math.round(weeklyG)}g／月あたり約${monthly.toFixed(2)}kg`:"直近7日に筋トレ記録がないため、筋増加目安はまだ出せません（週3回ペースで記録すると目安を表示します）";
+  box.innerHTML=`<div class="stats">
+  <div class="stat"><span>今日の筋トレ消費</span><b>${Math.round(todayCal)} kcal</b><span>${todayStrength.length}件・${Math.round(todayMin)}分</span></div>
+  <div class="stat"><span>今日のタンパク質</span><b>${protein.toFixed(1)} g</b><span>体重1kgあたり ${perKg.toFixed(2)}g</span></div>
+  </div>
+  <p class="meta" style="margin-top:10px">タンパク質の目安：${Math.round(targetLow)}〜${Math.round(targetHigh)}g（体重×1.6〜2.2g）。今日は下限に対して約${sufficiency}%です。<br>
+  直近7日の筋トレ：${weekStrength.length}回（${EXPERIENCE_LABELS[level]||"初心者"}として推定）<br>
+  ${estimateText}</p>`;
 }
 function renderMeals(){
   const date=$("targetDate").value, rows=meals.filter(x=>x.meal_date===date);
@@ -304,15 +360,26 @@ window.deleteMeal=async id=>{
   await loadRecords();
 };
 function updateExercisePreview(){
-  const cal=profile?exerciseCalories(parseFloat($("exerciseKind").value),Number(profile.weight_kg),num("exerciseMinutes")):0;
-  $("exercisePreview").textContent=profile?`消費カロリー目安：約${Math.round(cal)} kcal（METs × 体重 × 時間）`:"先にプロファイルの体重を登録してください。";
+  toggleStrengthFields();
+  const mets=currentMets();
+  const cal=profile?exerciseCalories(mets,Number(profile.weight_kg),num("exerciseMinutes")):0;
+  const detail=isStrengthKind()?`（${$("strengthPart").value}・${$("strengthIntensity").selectedOptions[0].textContent.split("（")[0]}${num("strengthSets")>0?"・"+Math.round(num("strengthSets"))+"セット":""}${num("strengthLoad")>0?"・"+num("strengthLoad")+"kg":""}）`:"";
+  $("exercisePreview").textContent=profile?`消費カロリー目安：約${Math.round(cal)} kcal${detail}（METs ${mets} × 体重 × 時間）`:"先にプロファイルの体重を登録してください。";
 }
 async function saveExercise(){
   if(!profile){setMsg("exerciseMsg","先にプロファイルを登録してください。","error");return}
-  const name=$("exerciseName").value.trim()||$("exerciseKind").selectedOptions[0].textContent;
+  let name=$("exerciseName").value.trim()||$("exerciseKind").selectedOptions[0].textContent;
+  if(isStrengthKind()){
+    const intensityLabel=$("strengthIntensity").selectedOptions[0].textContent.split("（")[0];
+    const parts=[$("strengthPart").value,intensityLabel];
+    if(num("strengthSets")>0)parts.push(Math.round(num("strengthSets"))+"セット");
+    if(num("strengthLoad")>0)parts.push(num("strengthLoad")+"kg");
+    const base=name.startsWith("筋トレ")?"筋トレ":name;
+    name=`${base}（${parts.join("・")}）`;
+  }
   const minutes=num("exerciseMinutes");
   if(!$("exerciseDate").value||!(minutes>0)){setMsg("exerciseMsg","日付と時間を入力してください。","error");return}
-  const payload={user_id:user.id,exercise_date:$("exerciseDate").value,name,minutes,calories:Math.round(exerciseCalories(parseFloat($("exerciseKind").value),Number(profile.weight_kg),minutes))};
+  const payload={user_id:user.id,exercise_date:$("exerciseDate").value,name,minutes,calories:Math.round(exerciseCalories(currentMets(),Number(profile.weight_kg),minutes))};
   const q=editingExerciseId?sb.from("exercises").update(payload).eq("id",editingExerciseId):sb.from("exercises").insert(payload);
   const {error}=await q;
   if(error){setMsg("exerciseMsg","保存できませんでした: "+error.message,"error");return}
@@ -320,12 +387,21 @@ async function saveExercise(){
 }
 function resetExerciseForm(clearMsg=true){
   editingExerciseId=null;$("exerciseFormTitle").textContent="運動を記録";$("cancelExerciseEditBtn").classList.add("hidden");
-  $("exerciseMinutes").value="";if(clearMsg)setMsg("exerciseMsg","");
+  $("exerciseMinutes").value="";$("strengthSets").value="";$("strengthLoad").value="";updateExercisePreview();if(clearMsg)setMsg("exerciseMsg","");
 }
 window.editExercise=id=>{
   const x=exercises.find(v=>v.id===id);if(!x)return;editingExerciseId=id;
   $("exerciseFormTitle").textContent="運動を編集";$("cancelExerciseEditBtn").classList.remove("hidden");
   $("exerciseDate").value=x.exercise_date;$("exerciseName").value=x.name;$("exerciseMinutes").value=x.minutes;
+  const kindOption=[...$("exerciseKind").options].find(o=>String(x.name).startsWith(o.textContent));
+  if(kindOption)$("exerciseKind").value=kindOption.value;
+  if(String(x.name).includes("筋トレ")){
+    const part=["胸","背中","脚","肩","腕","全身"].find(v=>String(x.name).includes(v));if(part)$("strengthPart").value=part;
+    $("strengthIntensity").value=String(x.name).includes("きつめ")?"6.0":String(x.name).includes("軽め")?"3.5":"5.0";
+    const sets=String(x.name).match(/(\d+)セット/);$("strengthSets").value=sets?sets[1]:"";
+    const load=String(x.name).match(/([\d.]+)kg/);$("strengthLoad").value=load?load[1]:"";
+  }
+  updateExercisePreview();
   $("exerciseFormTitle").scrollIntoView({behavior:"smooth"});
 };
 window.deleteExercise=async id=>{
