@@ -12,8 +12,7 @@
 :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#30363d;--text:#e6edf3;--muted:#9da7b3;--size-1:.25rem;--size-2:.5rem;--size-3:1rem;--size-4:1.25rem;--size-5:1.5rem;--size-7:2rem;--size-8:3rem;--radius-1:2px;--radius-2:5px;--radius-3:1rem;--radius-round:1e5px;--border-size-1:1px;--shadow-color:220 3% 15%;--shadow-strength:1%;--shadow-2:0 3px 5px -2px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 4%)),0 7px 14px -5px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 6%))}
 
   :root{
-    --bg:var(--bg); --panel:var(--panel); --panel2:#1c2330; --border:var(--border);
-    --text:var(--text); --muted:#9aa7b4; --accent:#f0b429; --accent2:#58a6ff;
+    --muted:#9da7b3; --accent:#f0b429; --accent2:#58a6ff;
     --good:#3fb950; --bad:#f85149; --warn:#d29922;
     --radius:14px;
   }
@@ -29,7 +28,7 @@
   a:hover{text-decoration:underline}
   .back{display:inline-block;margin:4px 0 14px;font-size:.95rem}
   h1{font-size:1.55rem;line-height:1.35;margin:0 0 6px}
-  h2{font-size:1.2rem;margin:0 0 12px}
+  h2{font-size:18px;margin:0 0 12px}
   h3{font-size:1.02rem;margin:20px 0 8px;color:var(--accent)}
   .sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
   .notice{
@@ -47,7 +46,7 @@
   .tab-btn[aria-selected="true"]{background:var(--accent);color:#1a1405;border-color:var(--accent)}
   .panel{
     background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
-    padding:16px 14px;margin:0 0 16px;
+    padding:16px;margin:0 0 16px;
   }
   .hidden{display:none !important}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -63,7 +62,7 @@
   .field .hint{font-size:.8rem;color:var(--muted);margin-top:3px}
   .actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
   button.action{
-    padding:10px 16px;border-radius:10px;border:1px solid var(--border);
+    min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);
     background:var(--panel2);color:var(--text);font-size:.95rem;cursor:pointer;
   }
   button.action:active{transform:translateY(1px)}
@@ -72,11 +71,11 @@
   .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   @media (max-width:560px){ .cards{grid-template-columns:1fr} }
   .card{
-    background:var(--panel2);border:1px solid var(--border);border-radius:12px;
+    background:var(--panel2);border:1px solid var(--border);border-radius:14px;
     padding:12px 14px;
   }
   .card .name{font-size:.85rem;color:var(--muted)}
-  .card .value{font-size:1.45rem;font-weight:800;line-height:1.35;word-break:break-all}
+  .card .value{font-size:1.45rem;font-weight:800;line-height:1.35;word-break:break-all;font-variant-numeric:tabular-nums}
   .card .detail{font-size:.85rem;color:var(--muted)}
   .pos{color:var(--good)} .neg{color:var(--bad)} .neu{color:var(--text)}
   .missing{
@@ -90,7 +89,7 @@
   }
   .formula code{color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86rem}
   .formula ul{margin:6px 0;padding-left:1.2em}
-  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  table{width:100%;border-collapse:collapse;font-size:.95rem;font-variant-numeric:tabular-nums}
   th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right;vertical-align:middle}
   th:first-child,td:first-child{text-align:left}
   th{color:var(--muted);font-weight:600;font-size:.85rem}
@@ -100,10 +99,11 @@
     -webkit-appearance:none;appearance:none;
   }
   td input:focus{outline:2px solid var(--accent2);outline-offset:1px}
-  .bar-wrap{background:var(--bg);border:1px solid var(--border);border-radius:6px;height:14px;min-width:70px;overflow:hidden}
+  .bar-wrap{background:#21262d;border:1px solid var(--border);border-radius:99px;height:12px;min-width:70px;overflow:hidden}
   .bar{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0%}
   .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  footer{color:var(--muted);font-size:.85rem;margin-top:24px;border-top:1px solid var(--border);padding-top:14px}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+  footer{color:#6e7681;font-size:12px;margin-top:24px;border-top:1px solid var(--border);padding-top:14px}
 </style>
 </head>
 <body>

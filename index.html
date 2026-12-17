@@ -38,10 +38,12 @@
   .intro { color: #c9d1d9; font-size: 14px; margin-bottom: 14px; }
   a.card {
     display: block; background: var(--panel); border: 1px solid var(--border);
-    border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;
+    border-radius: 14px; padding: 16px; margin-bottom: 12px;
     color: var(--text); text-decoration: none; transition: border-color .15s, background .15s;
   }
-  a.card:hover, a.card:active { border-color: #7c5cff; background: #1c2129; }
+  a.card:hover, a.card:active { border-color: #7c5cff; background: var(--panel2); }
+  a.card:focus-visible { outline: 2px solid #7c5cff; outline-offset: 2px; }
+  .card .desc, footer { font-variant-numeric: tabular-nums; }
   .card .title { font-size: 17px; font-weight: 700; }
   .card .desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
   footer { text-align: center; color: #6e7681; font-size: 12px; margin-top: 48px; }
