@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://crrrbxjntvpflfbjdkbp.supabase.co wss://crrrbxjntvpflfbjdkbp.supabase.co; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://crrrbxjntvpflfbjdkbp.supabase.co wss://crrrbxjntvpflfbjdkbp.supabase.co; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; media-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
@@ -31,7 +31,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;cursor:poin
 #photoPreview{max-width:100%;border-radius:12px;display:none;margin-top:12px}.hidden{display:none!important}
 .barRow{display:grid;grid-template-columns:74px 1fr 92px;gap:8px;align-items:center;font-size:13px;margin:7px 0}.track{height:12px;background:#21262d;border-radius:99px;overflow:hidden}.fill{height:100%;background:#2ea043}.fill.over{background:#d29922}
 a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top:28px}
-.advice h3{font-size:15px;margin:16px 0 6px;color:#7ee787}.advice h3:first-child{margin-top:4px}.advice ul{margin:0;padding-left:20px}.advice li{margin:4px 0}.advice .now{background:#0d1117;border:1px solid #238636;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.alert{background:#3a2a12;border:1px solid #d29922;color:#f0c674;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:700}.favRow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.favRow button{flex:1;min-width:140px}#barcodeVideo{width:100%;border-radius:12px;display:none;margin-top:10px;background:#000}.advice h3{font-size:15px;margin:16px 0 6px;color:#7ee787}.advice h3:first-child{margin-top:4px}.advice ul{margin:0;padding-left:20px}.advice li{margin:4px 0}.advice .now{background:#0d1117;border:1px solid #238636;border-radius:10px;padding:10px 12px;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -55,6 +55,7 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 </section>
 
 <main id="app" class="hidden">
+<div id="todayAlert" class="alert hidden"></div>
 <section class="card" id="profileCard">
 <div class="row"><h2 class="grow" style="margin:0">プロファイル</h2><button class="secondary small hidden" id="editProfileBtn">設定を変更</button></div>
 <div id="profileSummary" class="hidden" style="margin-top:10px"></div>
@@ -87,6 +88,10 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <div style="height:10px"></div>
 <button class="secondary" id="analyzeBtn" style="width:100%">写真をAIで解析する（1日20回まで）</button>
 <div class="msg" id="analyzeMsg"></div>
+<div style="height:10px"></div>
+<button class="secondary" id="barcodeBtn" style="width:100%">バーコードを読み取る（JANコード）</button>
+<video id="barcodeVideo" playsinline muted></video>
+<div class="msg" id="barcodeMsg"></div>
 <div style="height:14px"></div>
 <div class="grid">
 <div><label>日付</label><input id="mealDate" type="date"></div>
@@ -105,6 +110,12 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <div style="height:12px"></div>
 <div class="row"><button class="primary grow" id="saveMealBtn">食事を保存</button><button class="secondary hidden" id="cancelMealEditBtn">編集をやめる</button></div>
 <div class="msg" id="mealMsg"></div>
+</section>
+<section class="card" id="favoriteCard">
+<h2>お気に入り</h2>
+<div id="favoriteList"><p class="meta">よく食べるものを登録すると、ワンタップで今日の食事に追加できます。</p></div>
+<button class="secondary" id="addFavoriteBtn" style="width:100%">入力中の食事をお気に入りに登録</button>
+<div class="msg" id="favoriteMsg"></div>
 </section>
 <section class="card">
 <h2 id="exerciseFormTitle">運動を記録</h2>
@@ -153,6 +164,22 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <div id="muscleSummary"><p class="meta">プロファイルと食事・運動の記録から表示します。</p></div>
 <p class="meta">筋増加量はごく粗い目安です。一般的な上限目安は初心者で月0.5〜1kg、中級者で月0.25〜0.5kg程度、上級者はさらに緩やかになります。タンパク質は体重1kgあたり1.6〜2.2gが目安です。医療・専門的助言ではありません。</p>
 </section>
+<section class="card" id="weightCard">
+<h2>体重の推移（直近30日）</h2>
+<div class="grid">
+<div><label>日付</label><input id="weightDate" type="date"></div>
+<div><label>体重（kg）</label><input id="weightValue" type="number" min="20" max="300" step="0.1" placeholder="例：70.5"></div>
+</div>
+<div style="height:10px"></div>
+<button class="primary" id="saveWeightBtn">体重を記録</button>
+<div class="msg" id="weightMsg"></div>
+<div id="weightChart" style="margin-top:12px"></div>
+<div id="weightList"></div>
+</section>
+<section class="card" id="weeklyCard">
+<h2>週間レポート（直近7日）</h2>
+<div id="weeklyReport"><p class="meta">記録から自動で集計します。</p></div>
+</section>
 <section class="card"><h2>この日の食事</h2><div id="mealList"></div></section>
 <section class="card"><h2>この日の運動</h2><div id="exerciseList"></div></section>
 </main>
@@ -164,7 +191,7 @@ const SUPABASE_URL = "https://crrrbxjntvpflfbjdkbp.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNycnJieGpudHZwZmxmYmpka2JwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NjAwODIsImV4cCI6MjExMzAzNjA4Mn0.PPB0fb-d_cEevaRsyEYA_QcWGZmaH4d09_knjoDMCCs";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
-let user = null, profile = null, meals = [], exercises = [], editingMealId = null, editingExerciseId = null, photoData = null, aiRemaining = null;
+let user = null, profile = null, meals = [], exercises = [], weights = [], favorites = [], weightsAvailable = true, favoritesAvailable = true, barcodeStream = null, editingMealId = null, editingExerciseId = null, photoData = null, aiRemaining = null;
 const AI_DAILY_LIMIT = 20;
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -192,7 +219,7 @@ function toggleStrengthFields(){$("strengthFields").classList.toggle("hidden",!i
 
 async function init(){
   const today=localDate();
-  ["targetDate","mealDate","exerciseDate"].forEach(id=>$(id).value=today);
+  ["targetDate","mealDate","exerciseDate","weightDate"].forEach(id=>$(id).value=today);
   $("experience").value=experienceLevel();toggleStrengthFields();
   const {data}=await sb.auth.getSession();
   await setUser(data.session?.user||null);
@@ -225,7 +252,10 @@ $("exportBtn").onclick=async()=>{
       sb.from("exercises").select("*").eq("user_id",user.id).order("exercise_date",{ascending:true})
     ]);
     if(p.error||m.error||e.error) throw (p.error||m.error||e.error);
-    const payload={exported_at:new Date().toISOString(),profile:p.data,meals:m.data,exercises:e.data};
+    let w=[],f=[];
+    try{const r=await sb.from("weights").select("*").eq("user_id",user.id).order("weight_date",{ascending:true}); if(!r.error)w=r.data||[]}catch(_){}
+    try{const r=await sb.from("favorites").select("*").eq("user_id",user.id).order("created_at",{ascending:true}); if(!r.error)f=r.data||[]}catch(_){}
+    const payload={exported_at:new Date().toISOString(),profile:p.data,meals:m.data,exercises:e.data,weights:w,favorites:f};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const a=document.createElement("a");
     a.href=URL.createObjectURL(blob);
@@ -243,6 +273,9 @@ $("saveExerciseBtn").onclick=saveExercise;
 $("cancelMealEditBtn").onclick=()=>resetMealForm();
 $("cancelExerciseEditBtn").onclick=()=>resetExerciseForm();
 $("analyzeBtn").onclick=analyzePhoto;
+$("barcodeBtn").onclick=scanBarcode;
+$("saveWeightBtn").onclick=saveWeight;
+$("addFavoriteBtn").onclick=addFavorite;
 $("textSearchBtn").onclick=searchByName;
 $("editProfileBtn").onclick=()=>{showProfileForm(true)};
 $("cancelProfileBtn").onclick=()=>{showProfileForm(false);setMsg("profileMsg","")};
@@ -253,7 +286,7 @@ $("exerciseKind").addEventListener("change",()=>{
   toggleStrengthFields();updateExercisePreview();
 });
 
-async function loadAll(){await loadProfile();await loadRecords();await loadAiUsage();}
+async function loadAll(){await loadProfile();await loadRecords();await loadExtras();await loadAiUsage();}
 function todayInTokyo(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
 function updateAiButtons(){
   const a=$("analyzeBtn"),t=$("textSearchBtn");
@@ -327,7 +360,7 @@ async function loadRecords(){
   if(m.error||e.error){setMsg("mealMsg","記録を読み込めませんでした。サーバー側設定が未完了の可能性があります。","error");return}
   meals=m.data||[];exercises=e.data||[];renderAll();
 }
-function renderAll(){renderDashboard();renderMeals();renderExercises();}
+function renderAll(){renderDashboard();renderMeals();renderExercises();renderTodayAlert();renderWeekly();}
 function renderDashboard(){
   const date=$("targetDate").value;
   const intake=meals.filter(x=>x.meal_date===date).reduce((s,x)=>s+Number(x.calories||0),0);
@@ -638,6 +671,152 @@ async function searchByName(){
     await loadAiUsage();
   }finally{updateAiButtons()}
 }
+async function loadExtras(){
+  if(!user)return;
+  const start=addDays(localDate(),-29);
+  try{
+    const {data,error}=await sb.from("weights").select("*").gte("weight_date",start).order("weight_date",{ascending:true});
+    if(error)throw error; weights=data||[]; weightsAvailable=true;
+  }catch(_){weights=[];weightsAvailable=false}
+  try{
+    const {data,error}=await sb.from("favorites").select("*").order("created_at",{ascending:true});
+    if(error)throw error; favorites=data||[]; favoritesAvailable=true;
+  }catch(_){favorites=[];favoritesAvailable=false}
+  renderWeights();renderFavorites();renderWeekly();
+}
+function setupNote(kind){return `<p class="meta">${kind}テーブルが未作成のため、まだ使えません。サーバー側のSQL実行後に使えるようになります（他の機能はそのまま使えます）。</p>`}
+function renderWeights(){
+  const chart=$("weightChart"),list=$("weightList");
+  if(!weightsAvailable){chart.innerHTML=setupNote("体重記録");list.innerHTML="";return}
+  if(!weights.length){chart.innerHTML='<p class="meta">まだ体重記録がありません。朝起きた直後など、同じ条件で測ると推移が見やすくなります。</p>';list.innerHTML="";return}
+  const vals=weights.map(x=>Number(x.weight_kg)),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max(0.5,(max-min)*0.2);
+  const W=640,H=180,L=44,R=12,T=14,B=26;
+  const x=i=>weights.length===1?(L+(W-L-R)/2):L+(W-L-R)*i/(weights.length-1);
+  const y=v=>T+(H-T-B)*(1-(v-(min-pad))/((max+pad)-(min-pad)||1));
+  const points=weights.map((w,i)=>`${x(i).toFixed(1)},${y(Number(w.weight_kg)).toFixed(1)}`).join(" ");
+  const dots=weights.map((w,i)=>`<circle cx="${x(i)}" cy="${y(Number(w.weight_kg))}" r="3.5" fill="#7ee787"><title>${esc(w.weight_date)} ${Number(w.weight_kg)}kg</title></circle>`).join("");
+  chart.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="体重推移グラフ">
+  <line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#30363d"/>
+  <text x="4" y="${y(max)+4}" fill="#9da7b3" font-size="12">${max.toFixed(1)}</text>
+  <text x="4" y="${y(min)+4}" fill="#9da7b3" font-size="12">${min.toFixed(1)}</text>
+  ${weights.length>1?`<polyline points="${points}" fill="none" stroke="#2ea043" stroke-width="2.5"/>`:""}${dots}
+  <text x="${L}" y="${H-6}" fill="#9da7b3" font-size="12">${esc(weights[0].weight_date.slice(5).replace("-","/"))}</text>
+  <text x="${W-R-44}" y="${H-6}" fill="#9da7b3" font-size="12">${esc(weights[weights.length-1].weight_date.slice(5).replace("-","/"))}</text></svg>
+  <p class="meta">最新 ${Number(weights[weights.length-1].weight_kg)}kg（${esc(weights[weights.length-1].weight_date)}）／期間内の変化 ${(vals[vals.length-1]-vals[0]>=0?"+":"")+(vals[vals.length-1]-vals[0]).toFixed(1)}kg</p>`;
+  list.innerHTML=[...weights].reverse().slice(0,7).map(w=>`<div class="item"><span class="itemTitle">${esc(w.weight_date)}</span>　${Number(w.weight_kg)}kg
+  <div class="row" style="margin-top:6px"><button class="danger small" onclick="deleteWeight('${w.id}')">削除</button></div></div>`).join("");
+}
+async function saveWeight(){
+  if(!weightsAvailable){setMsg("weightMsg","体重記録テーブルが未作成です。サーバー側のSQL実行後に使えます。","error");return}
+  const date=$("weightDate").value,kg=num("weightValue");
+  if(!date||!(kg>0)){setMsg("weightMsg","日付と体重を入力してください。","error");return}
+  const {error}=await sb.from("weights").upsert({user_id:user.id,weight_date:date,weight_kg:kg},{onConflict:"user_id,weight_date"});
+  if(error){setMsg("weightMsg","保存できませんでした: "+error.message,"error");return}
+  if(date===localDate()&&profile){
+    const {data}=await sb.from("profiles").update({weight_kg:kg,updated_at:new Date().toISOString()}).eq("user_id",user.id).select().single();
+    if(data){profile=data;renderProfile()}
+  }
+  setMsg("weightMsg","体重を記録しました。","ok");await loadExtras();renderDashboard();
+}
+window.deleteWeight=async id=>{
+  if(!confirm("この体重記録を削除しますか？"))return;
+  const {error}=await sb.from("weights").delete().eq("id",id);
+  if(error){alert("削除できませんでした: "+error.message);return}
+  await loadExtras();
+};
+function renderFavorites(){
+  const box=$("favoriteList");
+  if(!favoritesAvailable){box.innerHTML=setupNote("お気に入り");return}
+  if(!favorites.length){box.innerHTML='<p class="meta">よく食べるものを登録すると、ワンタップで食事に追加できます。下の食事フォームに入力してから「入力中の食事をお気に入りに登録」を押してください。</p>';return}
+  box.innerHTML=favorites.map(f=>`<div class="favRow"><button class="secondary" onclick="useFavorite('${f.id}')">${esc(f.name)}<br><span class="meta">${Math.round(f.calories)}kcal P${Number(f.protein_g||0)}g</span></button><button class="danger small" onclick="deleteFavorite('${f.id}')">削除</button></div>`).join("");
+}
+async function addFavorite(){
+  if(!favoritesAvailable){setMsg("favoriteMsg","お気に入りテーブルが未作成です。サーバー側のSQL実行後に使えます。","error");return}
+  const payload={user_id:user.id,name:$("mealName").value.trim(),calories:num("calories"),protein_g:num("protein"),fat_g:num("fat"),carbs_g:num("carbs")};
+  if(!payload.name){setMsg("favoriteMsg","先に食事フォームへ料理名・商品名を入力してください。","error");return}
+  const {error}=await sb.from("favorites").insert(payload);
+  if(error){setMsg("favoriteMsg","登録できませんでした: "+error.message,"error");return}
+  setMsg("favoriteMsg","お気に入りに登録しました。","ok");await loadExtras();
+}
+window.useFavorite=async id=>{
+  const f=favorites.find(v=>v.id===id);if(!f)return;
+  const payload={user_id:user.id,meal_date:$("mealDate").value||localDate(),meal_type:$("mealType").value,name:f.name,calories:f.calories,protein_g:f.protein_g,fat_g:f.fat_g,carbs_g:f.carbs_g,memo:"お気に入りから追加"};
+  const {error}=await sb.from("meals").insert(payload);
+  if(error){setMsg("favoriteMsg","追加できませんでした: "+error.message,"error");return}
+  setMsg("favoriteMsg",`「${f.name}」を${payload.meal_date}の${payload.meal_type}に追加しました。`,"ok");
+  $("targetDate").value=payload.meal_date;await loadRecords();
+};
+window.deleteFavorite=async id=>{
+  if(!confirm("このお気に入りを削除しますか？"))return;
+  const {error}=await sb.from("favorites").delete().eq("id",id);
+  if(error){alert("削除できませんでした: "+error.message);return}
+  await loadExtras();
+};
+function renderTodayAlert(){
+  const box=$("todayAlert"),today=localDate();
+  const hasMeal=meals.some(x=>x.meal_date===today);
+  const show=$("targetDate").value===today&&!hasMeal;
+  box.classList.toggle("hidden",!show);
+  if(show)box.textContent="今日はまだ食事記録がありません。写真・商品名・お気に入りから記録してみましょう。";
+}
+function renderWeekly(){
+  const box=$("weeklyReport");if(!box)return;
+  if(!profile){box.innerHTML='<p class="meta">プロファイルを登録すると週間レポートを表示します。</p>';return}
+  const end=$("targetDate").value||localDate(),days=[...Array(7)].map((_,i)=>addDays(end,i-6));
+  const target=dailyTarget(profile),weight=Number(profile.weight_kg);
+  const pLow=weight*1.6;
+  let proteinDays=0,proteinSum=0,balanceSum=0,recordedDays=0;
+  days.forEach(d=>{
+    const dm=meals.filter(x=>x.meal_date===d),de=exercises.filter(x=>x.exercise_date===d);
+    const intake=dm.reduce((a,x)=>a+Number(x.calories||0),0),protein=dm.reduce((a,x)=>a+Number(x.protein_g||0),0),burned=de.reduce((a,x)=>a+Number(x.calories||0),0);
+    if(dm.length)recordedDays++;
+    proteinSum+=protein; if(protein>=pLow)proteinDays++;
+    balanceSum+=intake-target-burned;
+  });
+  const strength=exercises.filter(x=>String(x.name||"").includes("筋トレ")).length;
+  const weekWeights=weights.filter(x=>x.weight_date>=days[0]&&x.weight_date<=end);
+  const weightText=weekWeights.length>=2?`${(Number(weekWeights[weekWeights.length-1].weight_kg)-Number(weekWeights[0].weight_kg)>=0?"+":"")+(Number(weekWeights[weekWeights.length-1].weight_kg)-Number(weekWeights[0].weight_kg)).toFixed(1)}kg（${Number(weekWeights[0].weight_kg)}→${Number(weekWeights[weekWeights.length-1].weight_kg)}kg）`:weekWeights.length===1?`最新 ${Number(weekWeights[0].weight_kg)}kg（変化は2回以上記録すると表示）`:"記録なし";
+  box.innerHTML=`<div class="stats">
+  <div class="stat"><span>タンパク質達成日</span><b>${proteinDays} / 7日</b><span>1日平均 ${Math.round(proteinSum/7)}g（目安下限 ${Math.round(pLow)}g）</span></div>
+  <div class="stat"><span>筋トレ回数</span><b>${strength}回</b><span>食事記録 ${recordedDays} / 7日</span></div>
+  <div class="stat"><span>カロリー収支（7日合計）</span><b>${balanceSum>=0?"+":""}${Math.round(balanceSum)} kcal</b><span>1日平均 ${balanceSum>=0?"+":""}${Math.round(balanceSum/7)}kcal</span></div>
+  <div class="stat"><span>体重変化（7日）</span><b style="font-size:19px">${weightText}</b></div>
+  </div><p class="meta">収支は「摂取−1日の目安−運動消費」の合計です。記録がない日は摂取0として計算されるため、記録日数が少ない週は参考程度に見てください。</p>`;
+}
+function stopBarcode(){
+  if(barcodeStream){barcodeStream.getTracks().forEach(t=>t.stop());barcodeStream=null}
+  $("barcodeVideo").style.display="none";$("barcodeBtn").textContent="バーコードを読み取る（JANコード）";
+}
+async function scanBarcode(){
+  if(barcodeStream){stopBarcode();setMsg("barcodeMsg","読み取りを止めました。");return}
+  if(!("BarcodeDetector" in window)||!navigator.mediaDevices?.getUserMedia){
+    setMsg("barcodeMsg","この端末・ブラウザではバーコード読み取りが使えません。商品名を手入力して「商品名から栄養を調べる」を使ってください。","error");return;
+  }
+  try{
+    const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
+    barcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+    const video=$("barcodeVideo");video.srcObject=barcodeStream;video.style.display="block";await video.play();
+    $("barcodeBtn").textContent="読み取りを止める";
+    setMsg("barcodeMsg","バーコードをカメラに写してください…");
+    const started=Date.now();
+    const tick=async()=>{
+      if(!barcodeStream)return;
+      try{
+        const codes=await detector.detect(video);
+        if(codes.length){
+          const code=codes[0].rawValue;stopBarcode();
+          $("mealName").value=code;$("mealMemo").value="JANコード: "+code;
+          setMsg("barcodeMsg",`JANコード ${code} を読み取りました。商品名が分かる場合は料理名欄を商品名に書き換えてから「商品名から栄養を調べる」を押してください。コードのまま調べると推定が外れる場合があります。`,"ok");
+          $("mealName").focus();return;
+        }
+      }catch(_){}
+      if(Date.now()-started>60000){stopBarcode();setMsg("barcodeMsg","読み取れませんでした。明るい場所でバーコード全体を写すか、手入力してください。","error");return}
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }catch(e){stopBarcode();setMsg("barcodeMsg","カメラを使えませんでした。カメラ許可を確認するか、手入力してください。","error")}
+}
+
 init();
 </script>
 </body>
