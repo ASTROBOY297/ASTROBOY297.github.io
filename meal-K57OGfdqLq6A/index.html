@@ -783,38 +783,78 @@ function renderWeekly(){
   <div class="stat"><span>体重変化（7日）</span><b style="font-size:19px">${weightText}</b></div>
   </div><p class="meta">収支は「摂取−1日の目安−運動消費」の合計です。記録がない日は摂取0として計算されるため、記録日数が少ない週は参考程度に見てください。</p>`;
 }
+let barcodeControls=null, barcodeReader=null, zxingLoading=null;
+function loadZxing(){
+  if(window.ZXing)return Promise.resolve(window.ZXing);
+  if(zxingLoading)return zxingLoading;
+  zxingLoading=new Promise((resolve,reject)=>{
+    const sc=document.createElement("script");
+    sc.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+    sc.integrity="sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB";
+    sc.crossOrigin="anonymous";
+    sc.onload=()=>window.ZXing?resolve(window.ZXing):reject(new Error("load"));
+    sc.onerror=()=>{zxingLoading=null;reject(new Error("load"))};
+    document.head.appendChild(sc);
+  });
+  return zxingLoading;
+}
 function stopBarcode(){
+  if(barcodeControls){try{barcodeControls.stop()}catch(_){}barcodeControls=null}
+  if(barcodeReader){try{barcodeReader.reset()}catch(_){}barcodeReader=null}
   if(barcodeStream){barcodeStream.getTracks().forEach(t=>t.stop());barcodeStream=null}
-  $("barcodeVideo").style.display="none";$("barcodeBtn").textContent="バーコードを読み取る（JANコード）";
+  const v=$("barcodeVideo");v.pause();v.srcObject=null;v.style.display="none";
+  $("barcodeBtn").textContent="バーコードを読み取る（JANコード）";
+}
+function barcodeFound(code){
+  stopBarcode();
+  $("mealName").value=code;$("mealMemo").value="JANコード: "+code;
+  setMsg("barcodeMsg",`JANコード ${code} を読み取りました。商品名が分かる場合は料理名欄を商品名に書き換えてから「商品名から栄養を調べる」を押してください。コードのまま調べると推定が外れる場合があります。`,"ok");
+  $("mealName").focus();
 }
 async function scanBarcode(){
-  if(barcodeStream){stopBarcode();setMsg("barcodeMsg","読み取りを止めました。");return}
-  if(!("BarcodeDetector" in window)||!navigator.mediaDevices?.getUserMedia){
-    setMsg("barcodeMsg","この端末・ブラウザではバーコード読み取りが使えません。商品名を手入力して「商品名から栄養を調べる」を使ってください。","error");return;
-  }
+  if(barcodeStream||barcodeControls){stopBarcode();setMsg("barcodeMsg","読み取りを止めました。");return}
+  if(!window.isSecureContext){setMsg("barcodeMsg","カメラはHTTPSのページでしか使えません。https:// で始まるURLで開き直すか、手入力してください。","error");return}
+  if(!navigator.mediaDevices?.getUserMedia){setMsg("barcodeMsg","この端末・ブラウザではカメラが使えません。商品名を手入力して「商品名から栄養を調べる」を使ってください。","error");return}
+  const video=$("barcodeVideo");
   try{
-    const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
+    setMsg("barcodeMsg","カメラを起動しています…許可を求められたら「許可」を選んでください。");
     barcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
-    const video=$("barcodeVideo");video.srcObject=barcodeStream;video.style.display="block";await video.play();
+    video.srcObject=barcodeStream;video.style.display="block";await video.play();
     $("barcodeBtn").textContent="読み取りを止める";
-    setMsg("barcodeMsg","バーコードをカメラに写してください…");
+    setMsg("barcodeMsg","バーコードをカメラに写してください…（映像は端末内だけで処理され、外部へ送信されません）");
     const started=Date.now();
-    const tick=async()=>{
+    const timeout=setInterval(()=>{
+      if(!barcodeStream&&!barcodeControls){clearInterval(timeout);return}
+      if(Date.now()-started>60000){clearInterval(timeout);stopBarcode();setMsg("barcodeMsg","読み取れませんでした。明るい場所でバーコード全体を写すか、手入力してください。","error")}
+    },1000);
+    if("BarcodeDetector" in window){
+      const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
+      const tick=async()=>{
+        if(!barcodeStream)return;
+        try{const codes=await detector.detect(video);if(codes.length){clearInterval(timeout);barcodeFound(codes[0].rawValue);return}}catch(_){}
+        requestAnimationFrame(tick);
+      };
+      tick();
+    }else{
+      const ZXing=await loadZxing();
       if(!barcodeStream)return;
-      try{
-        const codes=await detector.detect(video);
-        if(codes.length){
-          const code=codes[0].rawValue;stopBarcode();
-          $("mealName").value=code;$("mealMemo").value="JANコード: "+code;
-          setMsg("barcodeMsg",`JANコード ${code} を読み取りました。商品名が分かる場合は料理名欄を商品名に書き換えてから「商品名から栄養を調べる」を押してください。コードのまま調べると推定が外れる場合があります。`,"ok");
-          $("mealName").focus();return;
-        }
-      }catch(_){}
-      if(Date.now()-started>60000){stopBarcode();setMsg("barcodeMsg","読み取れませんでした。明るい場所でバーコード全体を写すか、手入力してください。","error");return}
-      requestAnimationFrame(tick);
-    };
-    tick();
-  }catch(e){stopBarcode();setMsg("barcodeMsg","カメラを使えませんでした。カメラ許可を確認するか、手入力してください。","error")}
+      const hints=new Map();
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
+      barcodeReader=new ZXing.BrowserMultiFormatReader(hints);
+      barcodeControls=await barcodeReader.decodeFromStream(barcodeStream,video,(result)=>{
+        if(result){clearInterval(timeout);barcodeFound(result.getText())}
+      });
+    }
+  }catch(e){
+    stopBarcode();
+    if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError")){
+      setMsg("barcodeMsg","カメラの使用が許可されませんでした。iPhoneの場合は「設定」→「Safari」→「カメラ」を許可にしてから、もう一度お試しください。手入力でも記録できます。","error");
+    }else if(e&&e.message==="load"){
+      setMsg("barcodeMsg","バーコード読み取りの部品を読み込めませんでした。通信環境を確認するか、手入力してください。","error");
+    }else{
+      setMsg("barcodeMsg","カメラを使えませんでした。カメラ許可を確認するか、手入力してください。","error");
+    }
+  }
 }
 
 init();
