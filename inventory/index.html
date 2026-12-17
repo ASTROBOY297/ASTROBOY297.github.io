@@ -62,6 +62,7 @@
     <div id="authMsg" class="msg"></div>
   </div>
 
+  <div id="appArea">
   <div class="card">
     <div style="font-weight:700" id="formTitle">品目を追加</div>
     <label>品名</label>
@@ -106,12 +107,13 @@
     <button class="ghost" id="copyBtn" style="width:100%;margin-top:10px">買い物リストをコピー</button>
     <div id="copyMsg" class="msg"></div>
   </div>
+  </div>
 </div>
 
 <script>
 // ===== 設定（Supabase作成後にここへ入れる） =====
-const SUPABASE_URL = "";       // 例: https://xxxxxxxxxxxx.supabase.co
-const SUPABASE_ANON_KEY = "";  // anon (public) key。service_role key は絶対に入れない
+const SUPABASE_URL = "https://crrrbxjntvpflfbjdkbp.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNycnJieGpudHZwZmxmYmpka2JwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NjAwODIsImV4cCI6MjExMzAzNjA4Mn0.PPB0fb-d_cEevaRsyEYA_QcWGZmaH4d09_knjoDMCCs";  // anon (public) key。service_role key は絶対に入れない
 // ================================================
 
 const $ = id => document.getElementById(id);
@@ -141,8 +143,8 @@ function render() {
   $("list").innerHTML = shown.length ? shown.map(it => `
     <div class="card item">
       <div class="main">
-        <div class="name">${esc(it.name)}${it.quantity <= 1 ? '<span class="badge low">残り少ない</span>' : ""}${expiryBadge(it.expiry_date)}</div>
-        <div class="meta">${esc(it.category)} ／ ${esc(it.place)}${it.expiry_date ? " ／ 期限 " + esc(it.expiry_date) : ""}${it.memo ? " ／ " + esc(it.memo) : ""}</div>
+        <div class="name">${esc(it.name)}${it.quantity <= 1 ? '<span class="badge low">残り少ない</span>' : ""}${expiryBadge(it.expires_on)}</div>
+        <div class="meta">${esc(it.category)} ／ ${esc(it.location)}${it.expires_on ? " ／ 期限 " + esc(it.expires_on) : ""}${it.memo ? " ／ " + esc(it.memo) : ""}</div>
         <div class="actions">
           <button class="ghost" onclick="startEdit('${it.id}')">編集</button>
           <button class="danger" onclick="removeItem('${it.id}')">削除</button>
@@ -180,6 +182,7 @@ async function loadRemote() {
 }
 function renderAuth() {
   $("authCard").style.display = "block";
+  $("appArea").style.display = user ? "block" : "none";
   if (user) {
     $("authBody").innerHTML = `<div class="meta" style="margin-top:6px">${esc(user.email)} でログイン中。家族みんなで同じ在庫を見ています。</div>
       <button class="ghost" style="width:100%;margin-top:10px" onclick="logout()">ログアウト</button>`;
@@ -206,9 +209,9 @@ function formData() {
   return {
     name: $("fName").value.trim(),
     category: $("fCat").value,
-    place: $("fPlace").value,
+    location: $("fPlace").value,
     quantity: Math.max(0, parseInt($("fQty").value, 10) || 0),
-    expiry_date: $("fExpiry").value || null,
+    expires_on: $("fExpiry").value || null,
     memo: $("fMemo").value.trim()
   };
 }
@@ -223,8 +226,8 @@ window.startEdit = id => {
   const it = items.find(x => String(x.id) === String(id));
   if (!it) return;
   editingId = it.id;
-  $("fName").value = it.name; $("fCat").value = it.category; $("fPlace").value = it.place;
-  $("fQty").value = it.quantity; $("fExpiry").value = it.expiry_date || ""; $("fMemo").value = it.memo || "";
+  $("fName").value = it.name; $("fCat").value = it.category; $("fPlace").value = it.location;
+  $("fQty").value = it.quantity; $("fExpiry").value = it.expires_on || ""; $("fMemo").value = it.memo || "";
   $("formTitle").textContent = "品目を編集";
   $("saveBtn").textContent = "保存する";
   $("cancelBtn").style.display = "block";
