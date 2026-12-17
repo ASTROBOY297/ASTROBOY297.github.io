@@ -8,9 +8,10 @@
 <meta name="description" content="食事写真のAI解析と運動記録で、毎日のカロリー収支を管理">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:#0d1117;color:#e6edf3;line-height:1.6;padding:24px 14px 56px}
-.wrap{max-width:760px;margin:0 auto}h1{font-size:28px;margin:0}h2{font-size:18px;margin:0 0 12px}.sub{color:#9da7b3;font-size:14px;margin:6px 0 20px}
-.card{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:18px;margin-bottom:16px}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:#0d1117;color:#e6edf3;line-height:1.6;padding:16px 14px 56px}
+.wrap{max-width:760px;margin:0 auto}h1{font-size:28px;margin:0}h2{font-size:18px;margin:0 0 12px}.sub{color:#9da7b3;font-size:14px;margin:4px 0 12px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:16px;margin-bottom:12px}
+#authCard{padding:10px 14px}#profileCard{padding:12px 14px}#profileSummary{font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 @media(max-width:560px){.grid,.grid3{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
 label{display:block;font-size:13px;color:#9da7b3;margin-bottom:4px}input,select,textarea{width:100%;padding:11px;border-radius:9px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font-size:16px}
@@ -30,7 +31,7 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <p class="sub">食事写真をAIで解析してカロリーを記録。運動の消費カロリーと合わせて、毎日の収支を見える化します。記録はログインした本人だけが見られます。</p>
 
 <section class="card" id="authCard">
-<h2>ログイン</h2>
+<h2 id="authTitle">ログイン</h2>
 <div id="loginBox">
 <p class="meta">メールアドレスを入力すると、ログイン用リンクが届きます。初めての方も同じ手順で登録できます。パスワードは不要です。</p>
 <label for="email">メールアドレス</label>
@@ -45,32 +46,6 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 </section>
 
 <main id="app" class="hidden">
-<section class="card">
-<div class="row"><h2 class="grow" style="margin:0">ダッシュボード</h2><input id="targetDate" type="date" style="width:auto"></div>
-<div style="height:12px"></div>
-<div class="stats">
-<div class="stat"><span>摂取カロリー</span><b id="intake">0 kcal</b></div>
-<div class="stat"><span>運動消費</span><b id="burned">0 kcal</b></div>
-<div class="stat"><span>収支（摂取−目安−運動）</span><b id="balance">0 kcal</b></div>
-<div class="stat"><span>1日の目安</span><b id="target">- kcal</b><span id="bmrText"></span></div>
-</div>
-<p class="meta">目安は基礎代謝（Mifflin-St Jeor式）×活動レベルです。医療判断ではなく、日々の記録の参考として使ってください。</p>
-<h2 style="margin-top:18px">過去7日</h2>
-<div id="weekChart"></div>
-</section>
-
-<section class="card" id="adviceCard">
-<h2>今日の提案（あなた向け）</h2>
-<div id="adviceBody" class="advice"><p class="meta">プロファイルと記録から提案を表示します。</p></div>
-<p class="meta">提案はAPIを使わず、この端末内の計算で表示しています。食事・運動・プロファイルを記録・変更すると、その場で再計算されます。医学・人間工学の一般的な知見に基づく目安で、医療助言ではありません。体調に不安がある場合は医療機関に相談してください。</p>
-</section>
-
-<section class="card" id="muscleCard">
-<h2>筋トレ・タンパク質の目安</h2>
-<div id="muscleSummary"><p class="meta">プロファイルと食事・運動の記録から表示します。</p></div>
-<p class="meta">筋増加量はごく粗い目安です。一般的な上限目安は初心者で月0.5〜1kg、中級者で月0.25〜0.5kg程度、上級者はさらに緩やかになります。タンパク質は体重1kgあたり1.6〜2.2gが目安です。医療・専門的助言ではありません。</p>
-</section>
-
 <section class="card" id="profileCard">
 <div class="row"><h2 class="grow" style="margin:0">プロファイル</h2><button class="secondary small hidden" id="editProfileBtn">設定を変更</button></div>
 <div id="profileSummary" class="hidden" style="margin-top:10px"></div>
@@ -95,7 +70,6 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 </div>
 <div class="msg" id="profileMsg"></div>
 </section>
-
 <section class="card">
 <h2 id="mealFormTitle">食事を記録</h2>
 <label>食事写真（任意・解析用に縮小して送信し、保存はしません）</label>
@@ -123,7 +97,6 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <div class="row"><button class="primary grow" id="saveMealBtn">食事を保存</button><button class="secondary hidden" id="cancelMealEditBtn">編集をやめる</button></div>
 <div class="msg" id="mealMsg"></div>
 </section>
-
 <section class="card">
 <h2 id="exerciseFormTitle">運動を記録</h2>
 <div class="grid">
@@ -148,7 +121,29 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <div class="row"><button class="primary grow" id="saveExerciseBtn">運動を保存</button><button class="secondary hidden" id="cancelExerciseEditBtn">編集をやめる</button></div>
 <div class="msg" id="exerciseMsg"></div>
 </section>
-
+<section class="card" id="adviceCard">
+<h2>今日の提案（あなた向け）</h2>
+<div id="adviceBody" class="advice"><p class="meta">プロファイルと記録から提案を表示します。</p></div>
+<p class="meta">提案はAPIを使わず、この端末内の計算で表示しています。食事・運動・プロファイルを記録・変更すると、その場で再計算されます。医学・人間工学の一般的な知見に基づく目安で、医療助言ではありません。体調に不安がある場合は医療機関に相談してください。</p>
+</section>
+<section class="card">
+<div class="row"><h2 class="grow" style="margin:0">ダッシュボード</h2><input id="targetDate" type="date" style="width:auto"></div>
+<div style="height:12px"></div>
+<div class="stats">
+<div class="stat"><span>摂取カロリー</span><b id="intake">0 kcal</b></div>
+<div class="stat"><span>運動消費</span><b id="burned">0 kcal</b></div>
+<div class="stat"><span>収支（摂取−目安−運動）</span><b id="balance">0 kcal</b></div>
+<div class="stat"><span>1日の目安</span><b id="target">- kcal</b><span id="bmrText"></span></div>
+</div>
+<p class="meta">目安は基礎代謝（Mifflin-St Jeor式）×活動レベルです。医療判断ではなく、日々の記録の参考として使ってください。</p>
+<h2 style="margin-top:18px">過去7日</h2>
+<div id="weekChart"></div>
+</section>
+<section class="card" id="muscleCard">
+<h2>筋トレ・タンパク質の目安</h2>
+<div id="muscleSummary"><p class="meta">プロファイルと食事・運動の記録から表示します。</p></div>
+<p class="meta">筋増加量はごく粗い目安です。一般的な上限目安は初心者で月0.5〜1kg、中級者で月0.25〜0.5kg程度、上級者はさらに緩やかになります。タンパク質は体重1kgあたり1.6〜2.2gが目安です。医療・専門的助言ではありません。</p>
+</section>
 <section class="card"><h2>この日の食事</h2><div id="mealList"></div></section>
 <section class="card"><h2>この日の運動</h2><div id="exerciseList"></div></section>
 </main>
@@ -196,6 +191,7 @@ async function init(){
 async function setUser(u){
   user=u;
   $("loginBox").classList.toggle("hidden",!!u);
+  $("authTitle").classList.toggle("hidden",!!u);
   $("logoutBox").classList.toggle("hidden",!u);
   $("app").classList.toggle("hidden",!u);
   if(u){$("userEmail").textContent=u.email+" でログイン中";await loadAll();}
