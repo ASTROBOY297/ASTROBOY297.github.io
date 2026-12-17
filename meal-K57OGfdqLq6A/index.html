@@ -52,16 +52,18 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <li>お気に入りワンタップ追加を追加</li>
 <li>バーコード読み取りを追加</li>
 <li>6桁コードでログインできるようにしました</li>
+<li>ログイン画面にログイン方法変更のお知らせを表示</li>
 </ul>
 </details>
 <script>
-(function(){var v="2026-12-17-2",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
+(function(){var v="2026-12-17-3",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
 d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",v+(d.open?":open":":closed"));}catch(e){}});})();
 </script>
 
 <section class="card" id="authCard">
 <h2 id="authTitle">ログイン</h2>
 <div id="loginBox">
+<div class="alert" role="note" style="margin-bottom:12px">お知らせ：ログイン方法が変わりました。メールで届く6桁コードを入力してログインできます。リンクからも今までどおりログインできます。</div>
 <p class="meta">メールアドレスを入力すると、ログイン用リンクと6桁コードが届きます。初めての方も同じ手順で登録できます。パスワードは不要です。</p>
 <label for="email">メールアドレス</label>
 <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
