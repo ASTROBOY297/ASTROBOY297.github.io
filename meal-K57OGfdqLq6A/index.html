@@ -59,7 +59,9 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 </section>
 
 <section class="card" id="profileCard">
-<h2>プロファイル</h2>
+<div class="row"><h2 class="grow" style="margin:0">プロファイル</h2><button class="secondary small hidden" id="editProfileBtn">設定を変更</button></div>
+<div id="profileSummary" class="hidden" style="margin-top:10px"></div>
+<div id="profileForm">
 <p class="meta" id="profileHint">初回は身長・体重・年齢・性別・活動レベルを登録してください。</p>
 <div class="grid">
 <div><label>身長（cm）</label><input id="height" type="number" min="50" max="250" step="0.1"></div>
@@ -75,7 +77,8 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 </select></div>
 </div>
 <div style="height:12px"></div>
-<button class="primary" id="saveProfileBtn">プロファイルを保存</button>
+<div class="row"><button class="primary grow" id="saveProfileBtn">プロファイルを保存</button><button class="secondary hidden" id="cancelProfileBtn">キャンセル</button></div>
+</div>
 <div class="msg" id="profileMsg"></div>
 </section>
 
@@ -85,13 +88,17 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <input id="photo" type="file" accept="image/*">
 <img id="photoPreview" alt="食事写真プレビュー">
 <div style="height:10px"></div>
-<button class="secondary" id="analyzeBtn" style="width:100%">写真をAIで解析する</button>
+<button class="secondary" id="analyzeBtn" style="width:100%">写真をAIで解析する（1日20回まで）</button>
 <div class="msg" id="analyzeMsg"></div>
 <div style="height:14px"></div>
 <div class="grid">
 <div><label>日付</label><input id="mealDate" type="date"></div>
 <div><label>区分</label><select id="mealType"><option>朝食</option><option>昼食</option><option>夕食</option><option>間食</option></select></div>
-<div class="wide"><label>料理名</label><input id="mealName" placeholder="例：鶏むね肉と野菜の定食"></div>
+<div class="wide"><label>料理名・商品名</label><input id="mealName" placeholder="例：ローソン 焼さけハラミおにぎり">
+<div style="height:8px"></div>
+<button class="secondary" id="textSearchBtn" style="width:100%">商品名から栄養を調べる（AI推定・1日20回まで）</button>
+<div class="msg" id="textSearchMsg"></div>
+<p class="meta">商品名・料理名を書いて押すと、一般的なカロリー・タンパク質などをAIが推定して入力します。写真解析と合わせて1日20回までです。推定値なので、確認・修正してから保存してください。</p></div>
 <div><label>カロリー（kcal）</label><input id="calories" type="number" min="0" step="1"></div>
 <div><label>推定量・メモ</label><input id="mealMemo" placeholder="例：ごはん普通盛り"></div>
 <div><label>タンパク質（g）</label><input id="protein" type="number" min="0" step="0.1"></div>
@@ -178,6 +185,9 @@ $("saveExerciseBtn").onclick=saveExercise;
 $("cancelMealEditBtn").onclick=()=>resetMealForm();
 $("cancelExerciseEditBtn").onclick=()=>resetExerciseForm();
 $("analyzeBtn").onclick=analyzePhoto;
+$("textSearchBtn").onclick=searchByName;
+$("editProfileBtn").onclick=()=>{showProfileForm(true)};
+$("cancelProfileBtn").onclick=()=>{showProfileForm(false);setMsg("profileMsg","")};
 $("photo").onchange=preparePhoto;
 ["exerciseKind","exerciseMinutes"].forEach(id=>$(id).addEventListener("input",updateExercisePreview));
 $("exerciseKind").addEventListener("change",()=>{
@@ -192,16 +202,38 @@ async function loadProfile(){
   profile=data;
   if(data){
     $("height").value=data.height_cm;$("weight").value=data.weight_kg;$("age").value=data.age;$("sex").value=data.sex;$("activity").value=String(data.activity_level);
-    $("profileHint").textContent="登録済みです。体重などが変わったら更新してください。";
   }
+  renderProfile();
   updateExercisePreview();
+}
+
+const ACTIVITY_LABELS={"1.2":"ほぼ運動しない","1.375":"軽い運動（週1〜3回）","1.55":"中程度の運動（週3〜5回）","1.725":"活発（週6〜7回）","1.9":"非常に活発"};
+function renderProfile(){
+  const has=!!profile;
+  $("profileSummary").classList.toggle("hidden",!has);
+  $("editProfileBtn").classList.toggle("hidden",!has);
+  $("profileForm").classList.toggle("hidden",has);
+  $("cancelProfileBtn").classList.toggle("hidden",!has);
+  if(has){
+    const sexLabel=profile.sex==="male"?"男性":profile.sex==="female"?"女性":"その他";
+    $("profileSummary").innerHTML=`<div class="meta">身長 ${Number(profile.height_cm)}cm　体重 ${Number(profile.weight_kg)}kg　${Number(profile.age)}歳　${sexLabel}<br>活動レベル：${esc(ACTIVITY_LABELS[String(profile.activity_level)]||profile.activity_level)}</div>`;
+  }
+}
+function showProfileForm(show){
+  $("profileForm").classList.toggle("hidden",!show);
+  $("profileSummary").classList.toggle("hidden",show||!profile);
+  $("editProfileBtn").classList.toggle("hidden",show||!profile);
+  $("cancelProfileBtn").classList.toggle("hidden",!show||!profile);
+  if(show&&profile){
+    $("height").value=profile.height_cm;$("weight").value=profile.weight_kg;$("age").value=profile.age;$("sex").value=profile.sex;$("activity").value=String(profile.activity_level);
+  }
 }
 async function saveProfile(){
   const payload={user_id:user.id,height_cm:num("height"),weight_kg:num("weight"),age:Math.round(num("age")),sex:$("sex").value,activity_level:parseFloat($("activity").value),updated_at:new Date().toISOString()};
   if(!(payload.height_cm>0&&payload.weight_kg>0&&payload.age>0)){setMsg("profileMsg","身長・体重・年齢を入力してください。","error");return}
   const {data,error}=await sb.from("profiles").upsert(payload).select().single();
   if(error){setMsg("profileMsg","保存できませんでした: "+error.message,"error");return}
-  profile=data;setMsg("profileMsg","プロファイルを保存しました。","ok");updateExercisePreview();renderDashboard();
+  profile=data;renderProfile();setMsg("profileMsg","プロファイルを保存しました。","ok");updateExercisePreview();renderDashboard();
 }
 async function loadRecords(){
   if(!user)return;
@@ -307,35 +339,58 @@ async function preparePhoto(){
   if(!file)return;
   try{
     const bitmap=await createImageBitmap(file);
-    const scale=Math.min(1,1024/Math.max(bitmap.width,bitmap.height));
+    const scale=Math.min(1,1280/Math.max(bitmap.width,bitmap.height));
     const canvas=document.createElement("canvas");
     canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
     canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
-    const dataUrl=canvas.toDataURL("image/jpeg",0.82);
+    const dataUrl=canvas.toDataURL("image/jpeg",0.88);
     $("photoPreview").src=dataUrl;$("photoPreview").style.display="block";
     photoData={imageBase64:dataUrl.split(",")[1],mimeType:"image/jpeg"};
     setMsg("analyzeMsg","写真を準備しました。「写真をAIで解析する」を押してください。");
   }catch(e){setMsg("analyzeMsg","写真を読み込めませんでした。別の写真か手入力をお試しください。","error")}
 }
+function applyNutrition(data){
+  $("mealName").value=data.name||$("mealName").value;
+  $("calories").value=data.calories??"";
+  $("protein").value=data.protein_g??"";$("fat").value=data.fat_g??"";$("carbs").value=data.carbs_g??"";
+  $("mealMemo").value=data.amount||data.memo||"";
+}
+async function invokeAnalyze(body){
+  const {data,error}=await sb.functions.invoke("analyze-meal",{body});
+  if(error){
+    let detail=error.message||"解析に失敗しました";
+    try{const b=await error.context.json();detail=b.error||detail}catch(_){}
+    throw new Error(detail);
+  }
+  if(!data||data.error)throw new Error(data?.error||"結果を受け取れませんでした");
+  return data;
+}
 async function analyzePhoto(){
   if(!user){setMsg("analyzeMsg","ログインが必要です。","error");return}
-  if(!photoData){setMsg("analyzeMsg","先に食事写真を選んでください。","error");return}
-  $("analyzeBtn").disabled=true;setMsg("analyzeMsg","AIで解析しています…");
+  if(!photoData){setMsg("analyzeMsg","先に食事写真を選んでください。写真がなければ、下の料理名・商品名からも調べられます。","error");return}
+  $("analyzeBtn").disabled=true;$("analyzeBtn").textContent="AIで解析しています…";setMsg("analyzeMsg","写真を解析しています。数秒かかることがあります…");
   try{
-    const {data,error}=await sb.functions.invoke("analyze-meal",{body:photoData});
-    if(error){
-      let detail=error.message||"解析に失敗しました";
-      try{const body=await error.context.json();detail=body.error||detail}catch(_){}
-      throw new Error(detail);
-    }
-    if(!data||data.error)throw new Error(data?.error||"解析結果を受け取れませんでした");
-    $("mealName").value=data.name||"";$("calories").value=data.calories??"";
-    $("protein").value=data.protein_g??"";$("fat").value=data.fat_g??"";$("carbs").value=data.carbs_g??"";
-    $("mealMemo").value=data.amount||data.memo||"";
-    setMsg("analyzeMsg","解析結果を入力しました。量やカロリーを確認・修正してから保存してください。","ok");
+    const data=await invokeAnalyze(photoData);
+    applyNutrition(data);
+    const remain=(data.remainingToday!=null)?`（本日の残り${data.remainingToday}回）`:"";
+    setMsg("analyzeMsg","解析結果を入力しました"+remain+"。推定値なので、量やカロリーを確認・修正してから保存してください。","ok");
   }catch(e){
-    setMsg("analyzeMsg","解析できませんでした（"+e.message+"）。手入力で記録できます。","error");
-  }finally{$("analyzeBtn").disabled=false}
+    setMsg("analyzeMsg","写真を解析できませんでした（"+e.message+"）。商品名・料理名を書いて「商品名から栄養を調べる」を使うか、手入力で記録できます。","error");
+  }finally{$("analyzeBtn").disabled=false;$("analyzeBtn").textContent="写真をAIで解析する（1日20回まで）"}
+}
+async function searchByName(){
+  if(!user){setMsg("textSearchMsg","ログインが必要です。","error");return}
+  const query=$("mealName").value.trim();
+  if(!query){setMsg("textSearchMsg","先に料理名・商品名を書いてください。例：ローソン 焼さけハラミおにぎり","error");return}
+  $("textSearchBtn").disabled=true;$("textSearchBtn").textContent="調べています…";setMsg("textSearchMsg","商品名から栄養を調べています…");
+  try{
+    const data=await invokeAnalyze({mode:"text",query});
+    applyNutrition(data);
+    const remain=(data.remainingToday!=null)?`（本日の残り${data.remainingToday}回）`:"";
+    setMsg("textSearchMsg","一般的な栄養の推定を入力しました"+remain+"。実際の商品表示と違うことがあるので、確認・修正してから保存してください。","ok");
+  }catch(e){
+    setMsg("textSearchMsg","調べられませんでした（"+e.message+"）。カロリーなどを手入力で記録できます。","error");
+  }finally{$("textSearchBtn").disabled=false;$("textSearchBtn").textContent="商品名から栄養を調べる（AI推定・1日20回まで）"}
 }
 init();
 </script>
