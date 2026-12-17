@@ -47,6 +47,20 @@
   .shop li { margin-left: 20px; font-size: 15px; }
   .back { display: inline-block; color: #9da7b3; font-size: 13px; margin-bottom: 14px; text-decoration: none; }
   .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .note { font-size: 12px; color: #9da7b3; margin-top: 8px; }
+  #receiptPreview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 8px; margin-top: 10px; background: #0d1117; }
+  .progressWrap { height: 10px; background: #21262d; border-radius: 999px; overflow: hidden; margin-top: 10px; display: none; }
+  .progressBar { height: 100%; width: 0%; background: #7c5cff; transition: width .2s; }
+  .cand { border: 1px solid #30363d; border-radius: 10px; padding: 10px; margin-top: 10px; background: #0d1117; }
+  .candHead { display: flex; gap: 8px; align-items: center; }
+  .candHead input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+  .candHead input[type=text] { flex: 1; min-width: 0; }
+  .cand .price { font-size: 13px; color: #8fe3b6; white-space: nowrap; font-weight: 700; }
+  .cand .row { margin-top: 2px; }
+  .cand label { margin-top: 6px; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: #9da7b3; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
@@ -87,6 +101,26 @@
     <input id="fMemo" placeholder="例：詰め替え用、開封済み">
     <button class="primary" id="saveBtn">追加する</button>
     <button class="ghost" id="cancelBtn" style="display:none;width:100%;margin-top:8px">編集をやめる</button>
+  </div>
+
+
+  <div class="card" id="receiptCard">
+    <div style="font-weight:700">レシート読み取り</div>
+    <div class="note">レシートの写真から品名の候補を読み取ります。画像は外部サーバーへ送らず、この端末の中で処理します（無料）。品名の略称や金額の誤読があり得るので、登録前に必ず内容を確認・修正してください。</div>
+    <label>レシートの写真</label>
+    <input id="receiptFile" type="file" accept="image/*">
+    <img id="receiptPreview" alt="レシートのプレビュー" style="display:none">
+    <button class="primary" id="ocrBtn" disabled>読み取る</button>
+    <div class="progressWrap" id="ocrProgressWrap"><div class="progressBar" id="ocrProgressBar"></div></div>
+    <div id="ocrMsg" class="msg"></div>
+    <div id="receiptRef" class="note"></div>
+    <div id="receiptCandidates"></div>
+    <button class="primary" id="registerReceiptBtn" style="display:none">選択したものを在庫へ登録</button>
+    <details id="receiptRawWrap" style="display:none">
+      <summary>読み取り結果の生テキストを見る・直す</summary>
+      <textarea id="receiptRaw" rows="10" style="margin-top:8px"></textarea>
+      <button class="ghost" id="reextractBtn" style="width:100%;margin-top:8px">このテキストから候補を作り直す</button>
+    </details>
   </div>
 
   <div class="tools">
@@ -290,6 +324,200 @@ $("copyBtn").onclick = async () => {
     $("copyMsg").textContent = "コピーしました。LINEなどに貼り付けられます。";
   } catch {
     $("copyMsg").textContent = text;
+  }
+};
+
+
+// ---- レシート読み取り（端末内OCR・無料） ----
+// RECEIPT-EXTRACT-START
+function normalizeReceiptLine(line) {
+  return String(line || "")
+    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[，、]/g, ",").replace(/￥/g, "¥").replace(/円/g, "円")
+    .replace(/\s+/g, " ").trim();
+}
+function guessReceiptCategory(name) {
+  if (/オムツ|おむつ|ミルク|離乳|ベビー|赤ちゃん|おしりふき/.test(name)) return "ベビー用品";
+  if (/洗剤|柔軟剤|漂白|シャンプー|リンス|石鹸|せっけん|歯磨|歯ブラシ|除菌|消毒|掃除|ティッシュ|トイレット|生理|綿棒/.test(name)) return "洗剤・衛生";
+  if (/牛乳|卵|たまご|パン|米|肉|魚|野菜|果物|りんご|バナナ|ヨーグルト|チーズ|豆腐|納豆|味噌|醤油|砂糖|塩|油|麺|うどん|そば|ラーメン|ジュース|お茶|コーヒー|ビール|酒|菓子|チョコ|アイス|弁当|惣菜|サラダ|キャベツ|玉ねぎ|にんじん|じゃがいも|鶏|豚|牛|刺身|寿司|バター|ジャム|シリアル|冷凍/.test(name)) return "食材";
+  if (/電池|ゴミ袋|ラップ|アルミ|キッチン|スポンジ|タオル|マスク|絆創膏|薬|文具|ノート|ペン/.test(name)) return "日用品";
+  return "その他";
+}
+function guessReceiptPlace(category) {
+  if (category === "食材") return "冷蔵庫";
+  if (category === "洗剤・衛生" || category === "ベビー用品") return "洗面所";
+  return "その他";
+}
+function extractReceipt(text) {
+  const excludeRe = /合計|小計|税込|税抜|消費税|内税|外税|お釣|釣銭|お預|預り|現金|クレジット|カード|ポイント|割引|値引|クーポン|点数|レシート|領収|電話|TEL|住所|登録番号|インボイス|ありがとう|またの|ご来店|お買上|お買い上げ|対象額|課税|非課税|残高|チャージ|支払|お支払|精算|釣り|バーコード|会員|No\.|番号|担当|レジ|店舗|営業時間|https?:|www\./i;
+  const dateRe = /(20\d{2})[\/\-年](1[0-2]|0?[1-9])[\/\-月](3[01]|[12]\d|0?[1-9])日?/;
+  const lines = String(text || "").split(/\r?\n/).map(normalizeReceiptLine).filter(Boolean);
+  const candidates = [];
+  const ref = { total: null, date: null, store: null };
+  lines.forEach((line, idx) => {
+    const dm = line.match(dateRe);
+    if (dm && !ref.date) ref.date = `${dm[1]}-${String(dm[2]).padStart(2,"0")}-${String(dm[3]).padStart(2,"0")}`;
+    const totalM = line.match(/(?:合計|お買上計|請求額)[^0-9¥]*¥?\s*([0-9][0-9,]*)/);
+    if (totalM && ref.total === null) ref.total = parseInt(totalM[1].replace(/,/g, ""), 10);
+    if (idx < 3 && !ref.store && /[ぁ-んァ-ヶ一-龠]/.test(line) && !dateRe.test(line) && !/[0-9]{2,}/.test(line) && line.length >= 2 && line.length <= 30) {
+      ref.store = line;
+    }
+    if (ref.store && line === ref.store) return;
+    if (excludeRe.test(line)) return;
+    if (dateRe.test(line) || /\d{1,2}:\d{2}/.test(line)) return;
+    if (/^[0-9\-\s\(\)]+$/.test(line)) return; // 電話番号など数字だけの行
+    // 末尾の金額を拾う（¥198 / 198円 / 198 ※ など）
+    const m = line.match(/^(.*?)[\s:：]*¥?\s*([0-9][0-9,]*)\s*(?:円)?\s*[*※軽減税率]*\s*$/);
+    let name = "", price = null, qty = 1;
+    if (m && /[ぁ-んァ-ヶ一-龠a-zA-Z]/.test(m[1])) {
+      name = m[1].trim();
+      price = parseInt(m[2].replace(/,/g, ""), 10);
+      if (!(price >= 10 && price <= 100000)) return;
+    } else {
+      // 金額が拾えない行は、品名らしければ未チェック候補にする
+      if (!/[ぁ-んァ-ヶ一-龠]/.test(line) || line.length < 2 || line.length > 24) return;
+      if (/^[ぁ-ん\s]+$/.test(line) && line.length < 4) return;
+      name = line;
+    }
+    // 個数表記（×2 / x2 / 2点 / 2個）を抜き出す
+    const qm = name.match(/(?:[×xX＊*]\s*([0-9]+)|([0-9]+)\s*(?:点|個))\s*$/);
+    if (qm) { qty = Math.max(1, parseInt(qm[1] || qm[2], 10) || 1); name = name.slice(0, qm.index).trim(); }
+    name = name.replace(/^[\-\*\#\d\s]+/, "").replace(/[\s:：¥]+$/, "").trim();
+    if (name.length < 2 || !/[ぁ-んァ-ヶ一-龠a-zA-Z]/.test(name)) return;
+    if (excludeRe.test(name)) return;
+    const category = guessReceiptCategory(name);
+    candidates.push({ name, price, quantity: qty, category, location: guessReceiptPlace(category), checked: price !== null });
+  });
+  // 同じ品名はまとめる
+  const merged = [];
+  for (const c of candidates) {
+    const found = merged.find(x => x.name === c.name);
+    if (found) { found.quantity += c.quantity; if (found.price === null) found.price = c.price; found.checked = found.checked || c.checked; }
+    else merged.push({ ...c });
+  }
+  return { candidates: merged, ref };
+}
+// RECEIPT-EXTRACT-END
+
+let receiptFile = null;
+let tesseractLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (tesseractLoading) return tesseractLoading;
+  tesseractLoading = new Promise((resolve, reject) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    sc.onload = resolve;
+    sc.onerror = () => reject(new Error("OCRライブラリの読み込みに失敗しました。通信環境を確認してください。"));
+    document.head.appendChild(sc);
+  });
+  return tesseractLoading;
+}
+const CATEGORIES = ["食材", "日用品", "洗剤・衛生", "ベビー用品", "その他"];
+const PLACES = ["冷蔵庫", "冷凍庫", "パントリー", "洗面所", "その他"];
+function renderReceiptCandidates(result) {
+  const { candidates, ref } = result;
+  const refParts = [];
+  if (ref.store) refParts.push("店名らしき行: " + ref.store);
+  if (ref.date) refParts.push("日付: " + ref.date);
+  if (ref.total !== null) refParts.push("合計: ¥" + ref.total.toLocaleString());
+  $("receiptRef").textContent = refParts.length ? "参考（登録されません）／ " + refParts.join(" ／ ") : "";
+  $("receiptCandidates").innerHTML = candidates.length ? candidates.map((c, i) => `
+    <div class="cand">
+      <div class="candHead">
+        <input type="checkbox" id="rcCheck${i}" ${c.checked ? "checked" : ""}>
+        <input type="text" id="rcName${i}" value="${esc(c.name)}">
+        ${c.price !== null ? `<span class="price">¥${c.price.toLocaleString()}</span>` : ""}
+      </div>
+      <div class="row">
+        <div><label>個数</label><input type="number" id="rcQty${i}" min="1" value="${c.quantity}"></div>
+        <div><label>カテゴリ</label><select id="rcCat${i}">${CATEGORIES.map(x => `<option ${x === c.category ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+        <div><label>保管場所</label><select id="rcPlace${i}">${PLACES.map(x => `<option ${x === c.location ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      </div>
+      <input type="hidden" id="rcPrice${i}" value="${c.price === null ? "" : c.price}">
+    </div>`).join("")
+    : '<div class="empty" style="padding:16px 0">品名の候補が見つかりませんでした。生テキストを直して作り直すか、写真を撮り直してみてください。</div>';
+  $("registerReceiptBtn").style.display = candidates.length ? "block" : "none";
+  $("receiptRawWrap").style.display = "block";
+}
+$("receiptFile").onchange = e => {
+  receiptFile = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+  $("ocrBtn").disabled = !receiptFile;
+  if (receiptFile) {
+    $("receiptPreview").src = URL.createObjectURL(receiptFile);
+    $("receiptPreview").style.display = "block";
+    $("ocrMsg").textContent = "「読み取る」を押してください。初回は日本語データのダウンロードで少し時間がかかります。";
+  } else {
+    $("receiptPreview").style.display = "none";
+  }
+};
+$("ocrBtn").onclick = async () => {
+  if (!receiptFile) return;
+  const btn = $("ocrBtn");
+  btn.disabled = true;
+  $("ocrProgressWrap").style.display = "block";
+  $("ocrProgressBar").style.width = "0%";
+  $("ocrMsg").textContent = "読み取り中…";
+  try {
+    await loadTesseract();
+    const { data } = await window.Tesseract.recognize(receiptFile, "jpn+eng", {
+      logger: m => {
+        if (m && typeof m.progress === "number") {
+          const pct = Math.round(m.progress * 100);
+          $("ocrProgressBar").style.width = pct + "%";
+          $("ocrMsg").textContent = `読み取り中… ${pct}%`;
+        }
+      }
+    });
+    const text = (data && data.text) || "";
+    $("receiptRaw").value = text;
+    renderReceiptCandidates(extractReceipt(text));
+    $("ocrMsg").textContent = "読み取りが終わりました。候補を確認・修正してから登録してください。";
+  } catch (err) {
+    $("ocrMsg").textContent = "読み取りエラー: " + (err && err.message ? err.message : err);
+  } finally {
+    btn.disabled = false;
+    $("ocrProgressWrap").style.display = "none";
+  }
+};
+$("reextractBtn").onclick = () => {
+  renderReceiptCandidates(extractReceipt($("receiptRaw").value));
+  $("ocrMsg").textContent = "生テキストから候補を作り直しました。内容を確認してください。";
+};
+$("registerReceiptBtn").onclick = async () => {
+  const rows = [];
+  document.querySelectorAll("#receiptCandidates .cand").forEach((el, i) => {
+    if (!$("rcCheck" + i) || !$("rcCheck" + i).checked) return;
+    const name = $("rcName" + i).value.trim();
+    if (!name) return;
+    const price = $("rcPrice" + i).value;
+    rows.push({
+      name,
+      category: $("rcCat" + i).value,
+      location: $("rcPlace" + i).value,
+      quantity: Math.max(1, parseInt($("rcQty" + i).value, 10) || 1),
+      expires_on: null,
+      memo: price ? `レシート読み取り ¥${Number(price).toLocaleString()}` : "レシート読み取り"
+    });
+  });
+  if (!rows.length) { alert("登録する候補にチェックを入れてください"); return; }
+  const btn = $("registerReceiptBtn");
+  btn.disabled = true;
+  try {
+    if (sharedMode) {
+      if (!user) { alert("先に家族ログインをしてください"); return; }
+      const { error } = await sb.from("items").insert(rows);
+      if (error) { alert("登録エラー: " + error.message); return; }
+      await loadRemote();
+    } else {
+      rows.forEach(r => items.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ...r }));
+      saveLocal(); render();
+    }
+    $("ocrMsg").textContent = `${rows.length}件を在庫へ登録しました。`;
+    $("receiptCandidates").innerHTML = "";
+    $("registerReceiptBtn").style.display = "none";
+  } finally {
+    btn.disabled = false;
   }
 };
 
