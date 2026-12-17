@@ -21,6 +21,7 @@ button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;cursor:poin
 #photoPreview{max-width:100%;border-radius:12px;display:none;margin-top:12px}.hidden{display:none!important}
 .barRow{display:grid;grid-template-columns:74px 1fr 92px;gap:8px;align-items:center;font-size:13px;margin:7px 0}.track{height:12px;background:#21262d;border-radius:99px;overflow:hidden}.fill{height:100%;background:#2ea043}.fill.over{background:#d29922}
 a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top:28px}
+.advice h3{font-size:15px;margin:16px 0 6px;color:#7ee787}.advice h3:first-child{margin-top:4px}.advice ul{margin:0;padding-left:20px}.advice li{margin:4px 0}.advice .now{background:#0d1117;border:1px solid #238636;border-radius:10px;padding:10px 12px;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -56,6 +57,12 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <p class="meta">目安は基礎代謝（Mifflin-St Jeor式）×活動レベルです。医療判断ではなく、日々の記録の参考として使ってください。</p>
 <h2 style="margin-top:18px">過去7日</h2>
 <div id="weekChart"></div>
+</section>
+
+<section class="card" id="adviceCard">
+<h2>今日の提案（あなた向け）</h2>
+<div id="adviceBody" class="advice"><p class="meta">プロファイルと記録から提案を表示します。</p></div>
+<p class="meta">提案はAPIを使わず、この端末内の計算で表示しています。食事・運動・プロファイルを記録・変更すると、その場で再計算されます。医学・人間工学の一般的な知見に基づく目安で、医療助言ではありません。体調に不安がある場合は医療機関に相談してください。</p>
 </section>
 
 <section class="card" id="muscleCard">
@@ -289,6 +296,7 @@ function renderDashboard(){
     return `<div class="barRow"><span>${d.slice(5).replace("-","/")}</span><div class="track"><div class="fill ${target&&v>target?"over":""}" style="width:${Math.min(100,v/max*100)}%"></div></div><span>${Math.round(v)} / -${Math.round(ex)}</span></div>`;
   }).join("");
   renderMuscle(date);
+  renderAdvice(date);
 }
 function renderMuscle(date){
   const box=$("muscleSummary");
@@ -320,6 +328,114 @@ function renderMuscle(date){
   直近7日の筋トレ：${weekStrength.length}回（${EXPERIENCE_LABELS[level]||"初心者"}として推定）<br>
   ${estimateText}</p>`;
 }
+
+function buildAdvice(input){
+  const {profile:p,meals:dayMeals,exercises:dayExercises,weekExercises,experience,hour,isToday}=input;
+  if(!p) return null;
+  const weight=Number(p.weight_kg), bf=estimateBodyFat(p), bmi=calculateBmi(p);
+  const target=dailyTarget(p);
+  const sum=(rows,key)=>rows.reduce((a,x)=>a+Number(x[key]||0),0);
+  const intake=sum(dayMeals,"calories"), protein=sum(dayMeals,"protein_g"), fat=sum(dayMeals,"fat_g"), carbs=sum(dayMeals,"carbs_g");
+  const burned=sum(dayExercises,"calories");
+  const isStrength=x=>String(x.name||"").includes("筋トレ");
+  const todayStrength=dayExercises.filter(isStrength);
+  const weekStrength=(weekExercises||[]).filter(isStrength);
+  const level=experience||"beginner";
+  const proteinRange=level==="advanced"?[2.0,2.2]:level==="intermediate"?[1.8,2.2]:[1.6,2.0];
+  const pLow=Math.round(weight*proteinRange[0]), pHigh=Math.round(weight*proteinRange[1]);
+  const pRemain=Math.max(0,pLow-protein);
+  const highBf=p.sex==="female"?bf>=32:bf>=25;
+  const surplus=highBf?-200:250;
+  const calorieGoal=Math.round(target+burned+surplus);
+  const calRemain=calorieGoal-intake;
+  const types=new Set(dayMeals.map(x=>x.meal_type));
+  let remainingMeals=!isToday?0:hour<10?3:hour<14?2:hour<18?2:hour<21?1:1;
+  if(types.has("夕食")&&hour>=18) remainingMeals=1;
+  const perMeal=pRemain>0?Math.round(pRemain/Math.max(1,remainingMeals)):0;
+  const fatRatio=intake>0?fat*9/intake:0;
+  const carbPerKg=weight>0?carbs/weight:0;
+
+  const now=[],food=[],rhythm=[],training=[];
+  // タンパク質
+  if(pRemain>0){
+    if(perMeal>40) now.push(`タンパク質は今日あと約${Math.round(pRemain)}gで下限（${pLow}g）に届きます。残り${remainingMeals}食で全部を埋めるのは無理があるので、今日は1食20〜40g程度を上限に補い、明日は朝から分けて入れる計画にしてください。`);
+    else now.push(`タンパク質は今日あと約${Math.round(pRemain)}gで下限（${pLow}g）に届きます。残り${remainingMeals}食なら1食あたり約${perMeal}gが目安です（1食20〜40g程度に分けると無理がありません）。`);
+  }else{
+    now.push(`タンパク質は今日すでに約${Math.round(protein)}gで、目安の下限${pLow}gを満たしています。残りは上限${pHigh}gを超えて無理に増やす必要はありません。`);
+  }
+  // カロリー収支
+  if(highBf){
+    now.push(`体脂肪率目安 約${bf.toFixed(1)}%のため、今日は維持〜緩やかな不足（目安 約${calorieGoal}kcal、現在 約${Math.round(intake)}kcal）が筋肉を守りながら進めやすい範囲です。極端な制限は避けてください。`);
+  }else{
+    now.push(`筋増加を狙う日は、維持〜+200〜300kcal程度の緩やかな余剰が目安です。今日の目標は約${calorieGoal}kcal、現在約${Math.round(intake)}kcalで、残り約${Math.max(0,Math.round(calRemain))}kcalです。`);
+  }
+  if(calRemain<-300) now.push("今日はすでに目標を大きく超えています。次の食事はタンパク質中心・脂質控えめにすると収支を整えやすくなります。");
+
+  // 食事内容
+  if(pRemain>=40) food.push("タンパク質が大きく不足しています。例：鶏むね肉100gで約23g、卵2個で約12g、ギリシャヨーグルト1個で約10g、プロテイン1杯で約20g。組み合わせて不足分を埋めるのが近道です。");
+  else if(pRemain>=15) food.push("タンパク質の不足はあと少しです。例：卵1個（約6g）＋ヨーグルト（約10g）、納豆1パック（約8g）＋牛乳200ml（約7g）などで届きます。");
+  else if(pRemain>0) food.push("タンパク質はあと少量です。牛乳200ml（約7g）やチーズ、豆乳などで無理なく届きます。");
+  if(calRemain>=400&&!highBf) food.push("カロリーも不足しています。主食を1品追加（ごはん普通盛り約250kcal、おにぎり1個約180〜220kcal）すると、筋トレの回復に必要なエネルギーを確保しやすくなります。");
+  if(fatRatio>0.35&&intake>800) food.push(`脂質の割合が高めです（摂取カロリーの約${Math.round(fatRatio*100)}%）。揚げ物や脂の多い肉を、焼き魚・鶏むね・豆腐などに置き換えると、タンパク質を保ちながら収支を整えられます。`);
+  if(todayStrength.length&&carbPerKg<3) food.push("今日は筋トレ日で炭水化物が少なめです。トレーニング前後に主食（おにぎり、パン、麺類など）を入れると、練習の質と回復の両方を支えやすくなります。");
+  if(!types.has("朝食")&&isToday&&hour>=10) food.push("朝食の記録がありません。朝にタンパク質20g前後（卵＋ヨーグルト、納豆ごはん等）を入れると、1日のタンパク質を分けやすくなります。");
+  if(!food.length) food.push("今日の記録は大きな不足が見当たりません。水分をこまめに取り、次の食事もタンパク質20〜40gを意識すれば十分です。");
+
+  // 筋トレ連動
+  const parts=["胸","背中","脚","肩","腕","全身"];
+  const partCounts={};parts.forEach(v=>partCounts[v]=0);
+  weekStrength.forEach(x=>{const part=parts.find(v=>String(x.name).includes(v));if(part)partCounts[part]++});
+  const leastParts=parts.filter(v=>v!=="全身"&&partCounts[v]===0);
+  if(todayStrength.length){
+    const doneParts=[...new Set(todayStrength.map(x=>parts.find(v=>String(x.name).includes(v))).filter(Boolean))];
+    training.push(`今日は筋トレ済みです${doneParts.length?"（"+doneParts.join("・")+"）":""}。回復のため、タンパク質と睡眠を優先してください。同じ部位は48時間程度空けるのが目安です。`);
+  }else if(weekStrength.length<3){
+    training.push(`直近7日の筋トレは${weekStrength.length}回です。週2〜3回を目安に、今日できそうなら30〜60分程度から始めるのが続けやすいペースです。`);
+    if(leastParts.length) training.push(`直近7日で記録がない部位：${leastParts.join("・")}。偏りを避けるなら、次はこの中から選ぶとバランスが取りやすくなります。`);
+  }else{
+    training.push(`直近7日の筋トレは${weekStrength.length}回で、頻度は十分です。今日は休息日にして、歩行や軽いストレッチで血流を促す程度でも回復に役立ちます。`);
+    if(leastParts.length) training.push(`記録がない部位：${leastParts.join("・")}。次回の筋トレで入れると偏りを減らせます。`);
+  }
+  training.push("筋トレは、食後1〜2時間ほど空けてから、就寝の2〜3時間前までに終える時間帯が、胃腸と睡眠の両面で無理が少なめです。");
+
+  // 生活リズム（現在時刻別）
+  if(isToday){
+    if(hour<10){
+      rhythm.push("起床後は日光を浴びて体内時計を整え、朝食でタンパク質20g前後を入れると1日のリズムを作りやすくなります。");
+      rhythm.push("日中は座りっぱなしを避け、30〜60分ごとに立って少し歩くなど、姿勢を変える時間を挟んでください。");
+      rhythm.push("カフェインは就寝8時間前までを目安にすると、睡眠の質を落としにくくなります。");
+    }else if(hour<15){
+      rhythm.push("昼食はタンパク質20〜40gを目安に。食後に10分程度歩くと、血糖の上がり方を穏やかにしやすくなります。");
+      rhythm.push("午後は30〜60分ごとに立ち上がり、肩・背中・股関節を軽く動かすと、座位姿勢の負担を減らせます。");
+      rhythm.push("カフェインは就寝8時間前までが目安です。夕方以降は控えめにしてください。");
+    }else if(hour<19){
+      rhythm.push("夕方〜夜の早い時間は筋トレに充てやすい時間帯です。トレ前は消化のよい炭水化物を少量、トレ後はタンパク質を含む食事を意識してください。");
+      rhythm.push("夕食は就寝2〜3時間前までに終える計画にすると、睡眠に入りやすくなります。");
+    }else if(hour<22){
+      rhythm.push("夕食は就寝2〜3時間前までに。不足分がある場合は、消化の負担が小さいタンパク質（ヨーグルト、プロテイン等）で補うのが無理が少なめです。");
+      rhythm.push("就寝1時間前からは強い光やスマホの刺激を減らし、睡眠7〜9時間を確保する準備をしてください。");
+    }else{
+      rhythm.push("遅い時間です。大きな食事は避け、不足があれば少量のタンパク質程度にとどめ、睡眠7〜9時間を優先してください。筋肉の回復は睡眠中にも進みます。");
+    }
+  }else{
+    rhythm.push("この日は過去／未来の日付のため、時刻に合わせた提案は表示していません。今日の日付に戻すと、現在時刻に合わせた流れを表示します。");
+  }
+  rhythm.push("1日の基本形：起床後に光と朝食 → 日中はこまめに立つ・歩く → 筋トレは食後1〜2時間後〜就寝2〜3時間前まで → 就寝2〜3時間前に食事終了 → 睡眠7〜9時間。");
+
+  return {now,food,training,rhythm,summary:{protein:Math.round(protein),pLow,pHigh,pRemain:Math.round(pRemain),intake:Math.round(intake),calorieGoal,bf:Math.round(bf*10)/10,bmi:Math.round(bmi*10)/10}};
+}
+function renderAdvice(date){
+  const box=$("adviceBody");
+  if(!profile){box.innerHTML='<p class="meta">プロファイルを登録すると、食事・運動記録と合わせた提案を表示します。</p>';return}
+  const isToday=date===localDate();
+  const a=buildAdvice({profile,meals:meals.filter(x=>x.meal_date===date),exercises:exercises.filter(x=>x.exercise_date===date),weekExercises:exercises,experience:experienceLevel(),hour:new Date().getHours(),isToday});
+  const section=(title,items)=>`<h3>${title}</h3><ul>${items.map(v=>`<li>${esc(v)}</li>`).join("")}</ul>`;
+  box.innerHTML=`<div class="now"><b>今の要点</b><ul>${a.now.map(v=>`<li>${esc(v)}</li>`).join("")}</ul></div>`
+    +section("食事内容の提案",a.food)
+    +section("筋トレと回復",a.training)
+    +section(isToday?"今日の残りの流れ":"生活リズム",a.rhythm);
+}
+
 function renderMeals(){
   const date=$("targetDate").value, rows=meals.filter(x=>x.meal_date===date);
   $("mealList").innerHTML=rows.length?rows.map(x=>`<div class="item"><span class="badge">${esc(x.meal_type)}</span><span class="itemTitle">${esc(x.name)}</span>
