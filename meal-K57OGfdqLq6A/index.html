@@ -43,7 +43,7 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <p class="sub">食事写真をAIで解析してカロリーを記録。運動の消費カロリーと合わせて、毎日の収支を見える化します。記録はログインした本人だけが見られます。</p>
 
 <details class="card" id="patchCard" open>
-<summary style="cursor:pointer;font-size:18px;font-weight:700;list-style-position:outside">更新履歴 <span class="meta" style="font-weight:400">（2026-12-17）</span></summary>
+<summary style="cursor:pointer;font-size:18px;font-weight:700;list-style-position:outside">更新履歴 <span class="meta" style="font-weight:400">（2026-12-22）</span></summary>
 <ul style="margin:10px 0 0;padding-left:20px;font-size:14px">
 <li>写真からカロリー・栄養をAI解析する機能を追加</li>
 <li>商品名から栄養を調べる機能を追加</li>
@@ -59,10 +59,11 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <li>相談フォームを追加</li>
 <li>今日の提案が登録した食事内容を参照してアドバイスするようにしました</li>
 <li>ログイン状態を長く保ち、メールアドレスを覚えて8桁コード入力で自動ログインするようにしました</li>
+<li>体調記録（体調スコア・睡眠時間・メモ）と直近30日の推移を追加（健康管理を食事管理へ統合）</li>
 </ul>
 </details>
 <script>
-(function(){var v="2026-12-17-6",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
+(function(){var v="2026-12-22-1",d=document.getElementById("patchCard");try{var s=localStorage.getItem("mealPatchNote");if(s===v||s===v+":closed"){d.open=false;}}catch(e){}
 d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",v+(d.open?":open":":closed"));}catch(e){}});})();
 </script>
 
@@ -221,6 +222,21 @@ d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",
 <div id="weightChart" style="margin-top:12px"></div>
 <div id="weightList"></div>
 </section>
+<section class="card" id="healthCard">
+<h2>体調記録（直近30日）</h2>
+<div class="grid">
+<div><label>日付</label><input id="healthDate" type="date"></div>
+<div><label>体調スコア（5段階）</label><select id="healthScore"><option value="">未入力</option><option value="5">5：とても良い</option><option value="4">4：良い</option><option value="3">3：ふつう</option><option value="2">2：やや悪い</option><option value="1">1：悪い</option></select></div>
+<div><label>睡眠時間（時間）</label><input id="healthSleep" type="number" min="0" max="24" step="0.25" placeholder="例：7.5"></div>
+<div><label>体調メモ</label><input id="healthMemo" maxlength="200" placeholder="例：肩こり、よく眠れた"></div>
+</div>
+<div style="height:10px"></div>
+<button class="primary" id="saveHealthBtn">体調を記録</button>
+<div class="msg" id="healthMsg"></div>
+<div id="healthChart" style="margin-top:12px"></div>
+<div id="healthList"></div>
+<p class="meta">体調記録は日々の振り返り用のメモです。医療判断・診断はしません。体調に不安がある場合は医療機関に相談してください。体重は上の「体重の推移」で記録します。</p>
+</section>
 <section class="card" id="weeklyCard">
 <h2>週間レポート（直近7日）</h2>
 <div id="weeklyReport"><p class="meta">記録から自動で集計します。</p></div>
@@ -250,7 +266,7 @@ document.addEventListener("visibilitychange", () => {
   } catch (_) {}
 });
 const $ = id => document.getElementById(id);
-let user = null, profile = null, meals = [], exercises = [], weights = [], favorites = [], weightsAvailable = true, favoritesAvailable = true, barcodeStream = null, editingMealId = null, editingExerciseId = null, photoData = null, aiRemaining = null;
+let user = null, profile = null, meals = [], exercises = [], weights = [], favorites = [], healthLogs = [], weightsAvailable = true, favoritesAvailable = true, healthAvailable = true, barcodeStream = null, editingMealId = null, editingExerciseId = null, photoData = null, aiRemaining = null;
 const AI_DAILY_LIMIT = 20;
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -278,7 +294,7 @@ function toggleStrengthFields(){$("strengthFields").classList.toggle("hidden",!i
 
 async function init(){
   const today=localDate();
-  ["targetDate","mealDate","exerciseDate","weightDate"].forEach(id=>$(id).value=today);
+  ["targetDate","mealDate","exerciseDate","weightDate","healthDate"].forEach(id=>$(id).value=today);
   $("experience").value=experienceLevel();toggleStrengthFields();
   try { const savedEmail=localStorage.getItem("mealLoginEmail"); if(savedEmail) $("email").value=savedEmail; } catch(_){}
   const {data}=await sb.auth.getSession();
@@ -348,7 +364,8 @@ $("exportBtn").onclick=async()=>{
     let w=[],f=[];
     try{const r=await sb.from("weights").select("*").eq("user_id",user.id).order("weight_date",{ascending:true}); if(!r.error)w=r.data||[]}catch(_){}
     try{const r=await sb.from("favorites").select("*").eq("user_id",user.id).order("created_at",{ascending:true}); if(!r.error)f=r.data||[]}catch(_){}
-    const payload={exported_at:new Date().toISOString(),profile:p.data,meals:m.data,exercises:e.data,weights:w,favorites:f};
+    let h=[]; try{const r=await sb.from("health_logs").select("*").eq("user_id",user.id).order("log_date",{ascending:true}); if(!r.error)h=r.data||[]}catch(_){}
+    const payload={exported_at:new Date().toISOString(),profile:p.data,meals:m.data,exercises:e.data,weights:w,favorites:f,health_logs:h};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const a=document.createElement("a");
     a.href=URL.createObjectURL(blob);
@@ -368,6 +385,7 @@ $("cancelExerciseEditBtn").onclick=()=>resetExerciseForm();
 $("analyzeBtn").onclick=analyzePhoto;
 $("barcodeBtn").onclick=scanBarcode;
 $("saveWeightBtn").onclick=saveWeight;
+$("saveHealthBtn").onclick=saveHealth;
 $("addFavoriteBtn").onclick=addFavorite;
 $("textSearchBtn").onclick=searchByName;
 $("consultBtn").onclick=consultAi;
@@ -856,7 +874,11 @@ async function loadExtras(){
     const {data,error}=await sb.from("favorites").select("*").order("created_at",{ascending:true});
     if(error)throw error; favorites=data||[]; favoritesAvailable=true;
   }catch(_){favorites=[];favoritesAvailable=false}
-  renderWeights();renderFavorites();renderWeekly();
+  try{
+    const {data,error}=await sb.from("health_logs").select("*").gte("log_date",start).order("log_date",{ascending:true});
+    if(error)throw error; healthLogs=data||[]; healthAvailable=true;
+  }catch(_){healthLogs=[];healthAvailable=false}
+  renderWeights();renderFavorites();renderHealth();renderWeekly();
 }
 function setupNote(kind){return `<p class="meta">${kind}テーブルが未作成のため、まだ使えません。サーバー側のSQL実行後に使えるようになります（他の機能はそのまま使えます）。</p>`}
 function renderWeights(){
@@ -895,6 +917,46 @@ async function saveWeight(){
 window.deleteWeight=async id=>{
   if(!confirm("この体重記録を削除しますか？"))return;
   const {error}=await sb.from("weights").delete().eq("id",id);
+  if(error){alert("削除できませんでした: "+error.message);return}
+  await loadExtras();
+};
+function renderHealth(){
+  const chart=$("healthChart"),list=$("healthList");if(!chart)return;
+  if(!healthAvailable){chart.innerHTML=setupNote("体調記録");list.innerHTML="";return}
+  if(!healthLogs.length){chart.innerHTML='<p class="meta">まだ体調記録がありません。体調スコアと睡眠時間を記録すると、直近30日の推移が見られます。</p>';list.innerHTML="";return}
+  const W=640,H=190,L=44,R=12,T=14,B=26;
+  const x=i=>healthLogs.length===1?(L+(W-L-R)/2):L+(W-L-R)*i/(healthLogs.length-1);
+  const yScore=v=>T+(H-T-B)*(1-(v-1)/4);
+  const ySleep=v=>T+(H-T-B)*(1-Math.min(12,Math.max(0,v))/12);
+  const scorePts=healthLogs.map((h,i)=>h.condition_score!=null?`${x(i).toFixed(1)},${yScore(Number(h.condition_score)).toFixed(1)}`:null).filter(Boolean).join(" ");
+  const scoreDots=healthLogs.map((h,i)=>h.condition_score!=null?`<circle cx="${x(i)}" cy="${yScore(Number(h.condition_score))}" r="3.5" fill="#7ee787"><title>${esc(h.log_date)} 体調 ${Number(h.condition_score)}/5</title></circle>`:"").join("");
+  const sleepBars=healthLogs.map((h,i)=>h.sleep_hours!=null?`<rect x="${x(i)-4}" y="${ySleep(Number(h.sleep_hours))}" width="8" height="${Math.max(0,H-B-ySleep(Number(h.sleep_hours)))}" fill="#1f6feb" opacity="0.55"><title>${esc(h.log_date)} 睡眠 ${Number(h.sleep_hours)}時間</title></rect>`:"").join("");
+  const scores=healthLogs.filter(h=>h.condition_score!=null).map(h=>Number(h.condition_score));
+  const sleeps=healthLogs.filter(h=>h.sleep_hours!=null).map(h=>Number(h.sleep_hours));
+  const avg=a=>a.length?(a.reduce((p,c)=>p+c,0)/a.length).toFixed(1):"-";
+  chart.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="体調と睡眠の推移グラフ">
+  <line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#30363d"/>
+  <text x="4" y="${yScore(5)+4}" fill="#9da7b3" font-size="12">5</text>
+  <text x="4" y="${yScore(1)+4}" fill="#9da7b3" font-size="12">1</text>
+  ${sleepBars}${scores.length>1?`<polyline points="${scorePts}" fill="none" stroke="#2ea043" stroke-width="2.5"/>`:""}${scoreDots}
+  <text x="${L}" y="${H-6}" fill="#9da7b3" font-size="12">${esc(healthLogs[0].log_date.slice(5).replace("-","/"))}</text>
+  <text x="${W-R-44}" y="${H-6}" fill="#9da7b3" font-size="12">${esc(healthLogs[healthLogs.length-1].log_date.slice(5).replace("-","/"))}</text></svg>
+  <p class="meta">緑の線：体調スコア（1〜5）／青の棒：睡眠時間。期間平均 体調 ${avg(scores)}／睡眠 ${avg(sleeps)}時間（記録 ${healthLogs.length}日）</p>`;
+  list.innerHTML=[...healthLogs].reverse().slice(0,7).map(h=>`<div class="item"><span class="itemTitle">${esc(h.log_date)}</span>　${h.condition_score!=null?`体調 ${Number(h.condition_score)}/5`:""}${h.sleep_hours!=null?`　睡眠 ${Number(h.sleep_hours)}時間`:""}${h.memo?`<br><span class="meta">${esc(h.memo)}</span>`:""}
+  <div class="row" style="margin-top:6px"><button class="danger small" onclick="deleteHealth('${h.id}')">削除</button></div></div>`).join("");
+}
+async function saveHealth(){
+  if(!healthAvailable){setMsg("healthMsg","体調記録テーブルが未作成です。サーバー側のSQL実行後に使えます。","error");return}
+  const date=$("healthDate").value,score=$("healthScore").value?Number($("healthScore").value):null,sleep=$("healthSleep").value?Number($("healthSleep").value):null,memo=$("healthMemo").value.trim();
+  if(!date||(score==null&&sleep==null&&!memo)){setMsg("healthMsg","日付と、体調スコア・睡眠時間・メモのいずれかを入力してください。","error");return}
+  if(sleep!=null&&!(sleep>=0&&sleep<=24)){setMsg("healthMsg","睡眠時間は0〜24時間で入力してください。","error");return}
+  const {error}=await sb.from("health_logs").upsert({user_id:user.id,log_date:date,condition_score:score,sleep_hours:sleep,memo:memo||null},{onConflict:"user_id,log_date"});
+  if(error){setMsg("healthMsg","保存できませんでした: "+error.message,"error");return}
+  setMsg("healthMsg","体調を記録しました。","ok");await loadExtras();
+}
+window.deleteHealth=async id=>{
+  if(!confirm("この体調記録を削除しますか？"))return;
+  const {error}=await sb.from("health_logs").delete().eq("id",id);
   if(error){alert("削除できませんでした: "+error.message);return}
   await loadExtras();
 };
