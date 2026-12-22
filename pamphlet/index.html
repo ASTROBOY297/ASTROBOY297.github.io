@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://astroboy297.goatcounter.com; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>映画パンフレット本棚</title>
+<meta name="description" content="映画パンフレットの表紙を撮影して切り抜き、本棚のように並べて管理するツールです。データは端末内だけに保存されます。">
+<style>
+/* Design tokens: Open Props (MIT License, Copyright (c) Adam Argyle) - subset copied inline, no CDN. See DESIGN.md */
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#30363d;--text:#e6edf3;--muted:#9da7b3;--size-1:.25rem;--size-2:.5rem;--size-3:1rem;--size-4:1.25rem;--size-5:1.5rem;--size-7:2rem;--size-8:3rem;--radius-1:2px;--radius-2:5px;--radius-3:1rem;--radius-round:1e5px;--border-size-1:1px;--shadow-color:220 3% 15%;--shadow-strength:1%;--shadow-2:0 3px 5px -2px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 4%)),0 7px 14px -5px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 6%))}
+:root{--accent:#f0b429;--accent-dark:#1a1405;--blue:#58a6ff;--warn:#d29922;--warn-bg:#3a2a12;--danger:#f85149;--radius:14px}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.65;font-size:16px}
+.wrap{max-width:880px;margin:0 auto;padding:16px 14px 64px}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+.back{display:inline-block;margin:4px 0 14px;font-size:.95rem}
+h1{font-size:1.55rem;line-height:1.35;margin:0 0 6px}
+h2{font-size:18px;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.95rem}
+.notice{background:var(--warn-bg);border:1px solid #6b5518;border-radius:var(--radius);padding:12px 14px;margin:0 0 16px;font-size:.93rem}
+.notice strong{color:var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin:0 0 16px}
+.hidden{display:none !important}
+button{font-family:inherit}
+.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:.95rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-dark);font-weight:700}
+.btn.danger{border-color:#7a2d2d;color:#ff9d97}
+.btn:disabled{opacity:.5;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.toolbar input[type="search"],.toolbar select{padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:16px;-webkit-appearance:none;appearance:none}
+.toolbar input[type="search"]{flex:1 1 180px;min-width:0}
+.toolbar select{flex:0 1 auto}
+.count{color:var(--muted);font-size:.9rem;margin:0 0 10px;font-variant-numeric:tabular-nums}
+/* 本棚 */
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:18px 14px}
+@media (max-width:480px){.shelf{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}}
+.book{cursor:pointer;-webkit-tap-highlight-color:transparent;background:none;border:none;padding:0;text-align:left;color:var(--text)}
+.book .cover-wrap{position:relative;padding:0 4px}
+.book img.cover{display:block;width:100%;aspect-ratio:0.707;object-fit:cover;border-radius:3px 6px 6px 3px;border:1px solid var(--border);background:var(--panel2);box-shadow:2px 3px 8px rgba(0,0,0,.55)}
+.book .no-cover{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:0.707;border-radius:3px 6px 6px 3px;border:1px dashed var(--border);background:var(--panel2);color:var(--muted);font-size:.85rem;text-align:center;padding:8px}
+.book .plank{height:10px;margin-top:-2px;border-radius:2px;background:linear-gradient(180deg,#8a6535,#5d4220);box-shadow:0 6px 10px rgba(0,0,0,.5)}
+.book .b-title{font-size:.92rem;font-weight:700;line-height:1.4;margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book .b-meta{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.book .b-stars{color:var(--accent);font-size:.85rem;letter-spacing:.1em}
+.empty{text-align:center;color:var(--muted);padding:40px 16px;border:1px dashed var(--border);border-radius:var(--radius)}
+/* フォーム */
+.field{margin-bottom:12px}
+.field label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:4px}
+.field input,.field textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:16px}
+.field input:focus,.field textarea:focus,.toolbar input:focus,.toolbar select:focus{outline:2px solid var(--blue);outline-offset:1px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.grid2{grid-template-columns:1fr}}
+.dup-warn{background:var(--warn-bg);border:1px solid #6b5518;border-radius:10px;padding:10px 12px;font-size:.9rem;margin-bottom:12px}
+.dup-warn strong{color:var(--accent)}
+.stars{display:flex;gap:4px}
+.stars button{width:44px;height:44px;font-size:26px;line-height:1;background:none;border:none;color:#484f58;cursor:pointer;padding:0}
+.stars button.on{color:var(--accent)}
+.preview-img{max-width:180px;width:100%;border-radius:6px;border:1px solid var(--border);display:block}
+/* モーダル */
+.modal-back{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+@media (min-width:640px){.modal-back{align-items:center}}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:16px 16px 0 0;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--shadow-2)}
+@media (min-width:640px){.modal{border-radius:16px}}
+.modal h2{margin-top:0}
+.detail-cover{width:min(300px,80vw);display:block;margin:0 auto 14px;border-radius:6px;border:1px solid var(--border)}
+.detail-meta{color:var(--muted);font-size:.93rem;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.detail-memo{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:.95rem;margin:0 0 14px}
+/* 切り抜き */
+.crop-stage{position:relative;margin:0 auto 12px;max-width:520px;touch-action:none;user-select:none;-webkit-user-select:none;background:#000;border-radius:8px;overflow:hidden}
+.crop-stage img{display:block;width:100%;pointer-events:none}
+.crop-rect{position:absolute;border:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move}
+.crop-rect .handle{position:absolute;background:var(--accent);border-radius:4px;z-index:2}
+.handle.n,.handle.s{left:50%;width:56px;height:22px;margin-left:-28px;cursor:ns-resize}
+.handle.n{top:-11px}.handle.s{bottom:-11px}
+.handle.e,.handle.w{top:50%;width:22px;height:56px;margin-top:-28px;cursor:ew-resize}
+.handle.e{right:-11px}.handle.w{left:-11px}
+.crop-hint{color:var(--muted);font-size:.88rem;margin:0 0 12px}
+footer{text-align:center;color:#6e7681;font-size:12px;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← トップへ戻る</a>
+  <h1>映画パンフレット本棚</h1>
+  <p class="sub">パンフレットの表紙を撮影して切り抜き、本棚のように並べて「どれ買ったっけ」をなくすための管理ツールです。</p>
+
+  <div class="notice">
+    <strong>データはこの端末の中だけに保存されます。</strong>
+    表紙写真・タイトル・メモなどはブラウザ内（IndexedDB）に保存され、サーバーへ送信されることはありません。
+    その代わり、ブラウザのデータを消したり別の端末で開いたりすると本棚は引き継がれません。
+    機種変更やバックアップには、下の「エクスポート」でJSONファイルを保存しておいてください。
+  </div>
+
+  <div class="actions" style="margin-bottom:16px">
+    <button class="btn primary" id="addBtn" type="button">パンフレットを追加</button>
+    <button class="btn" id="exportBtn" type="button">エクスポート（JSON）</button>
+    <button class="btn" id="importBtn" type="button">インポート</button>
+    <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+  </div>
+
+  <div class="toolbar">
+    <input type="search" id="searchInput" placeholder="タイトル・映画館・メモで検索" aria-label="検索">
+    <select id="sortSelect" aria-label="並び替え">
+      <option value="date-desc">鑑賞日（新しい順）</option>
+      <option value="date-asc">鑑賞日（古い順）</option>
+      <option value="title">タイトル順</option>
+      <option value="rating">評価順</option>
+    </select>
+  </div>
+
+  <p class="count" id="countLabel"></p>
+  <div class="shelf" id="shelf"></div>
+  <div class="empty hidden" id="emptyState">
+    <p>まだ本棚は空です。</p>
+    <p>「パンフレットを追加」から、表紙の写真を撮って登録してみてください。</p>
+  </div>
+  <div class="empty hidden" id="noResult">
+    <p>検索に合うパンフレットがありません。</p>
+  </div>
+
+  <footer>© ASTROBOY297</footer>
+</div>
+
+<!-- 追加・編集モーダル -->
+<div class="modal-back hidden" id="editModalBack">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <h2 id="editTitle">パンフレットを追加</h2>
+
+    <div class="field">
+      <label>表紙写真</label>
+      <img class="preview-img hidden" id="coverPreview" alt="表紙プレビュー">
+      <p class="crop-hint" id="coverHint">写真を選ぶと、余白を自動で検出して切り抜き範囲を提案します。四辺はドラッグで調整できます。</p>
+      <div class="actions">
+        <button class="btn" id="cameraBtn" type="button">カメラで撮る</button>
+        <button class="btn" id="fileBtn" type="button">写真を選ぶ</button>
+        <button class="btn hidden" id="recropBtn" type="button">切り抜きを直す</button>
+      </div>
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="fileInput" accept="image/*" class="hidden">
+    </div>
+
+    <div class="field">
+      <label for="titleInput">タイトル（必須）</label>
+      <input type="text" id="titleInput" placeholder="映画のタイトル" autocomplete="off">
+    </div>
+    <div class="dup-warn hidden" id="dupWarn"></div>
+    <div class="grid2">
+      <div class="field">
+        <label for="dateInput">鑑賞日</label>
+        <input type="date" id="dateInput">
+      </div>
+      <div class="field">
+        <label for="theaterInput">映画館</label>
+        <input type="text" id="theaterInput" placeholder="例: TOHOシネマズ 〇〇" autocomplete="off">
+      </div>
+    </div>
+    <div class="field">
+      <label>評価</label>
+      <div class="stars" id="starsBox"></div>
+    </div>
+    <div class="field">
+      <label for="memoInput">メモ</label>
+      <textarea id="memoInput" rows="3" placeholder="感想、特典の有無、保管場所など"></textarea>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="saveBtn" type="button">保存する</button>
+      <button class="btn" id="cancelEditBtn" type="button">キャンセル</button>
+      <button class="btn danger hidden" id="deleteBtn" type="button">削除する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 切り抜きモーダル -->
+<div class="modal-back hidden" id="cropModalBack">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+    <h2 id="cropTitle">表紙を切り抜く</h2>
+    <p class="crop-hint">黄色い枠の四辺をドラッグして範囲を調整してください。枠の中をドラッグすると移動できます。余白の自動検出は目安なので、ずれている場合は手で直してください。</p>
+    <div class="crop-stage" id="cropStage">
+      <img id="cropImg" alt="切り抜き対象の写真">
+      <div class="crop-rect" id="cropRect">
+        <div class="handle n" data-edge="n"></div>
+        <div class="handle s" data-edge="s"></div>
+        <div class="handle e" data-edge="e"></div>
+        <div class="handle w" data-edge="w"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="cropApplyBtn" type="button">この範囲で切り抜く</button>
+      <button class="btn" id="cropAutoBtn" type="button">自動検出に戻す</button>
+      <button class="btn" id="cropRotateBtn" type="button">90度回転</button>
+      <button class="btn" id="cropCancelBtn" type="button">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- 詳細モーダル -->
+<div class="modal-back hidden" id="detailModalBack">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <h2 id="detailTitle"></h2>
+    <img class="detail-cover hidden" id="detailCover" alt="表紙">
+    <p class="detail-meta" id="detailMeta"></p>
+    <div class="detail-memo hidden" id="detailMemo"></div>
+    <div class="actions">
+      <button class="btn primary" id="detailEditBtn" type="button">編集する</button>
+      <button class="btn" id="detailCloseBtn" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ===== IndexedDB ===== */
+const DB_NAME = "pamphlet-shelf";
+const STORE = "items";
+let dbPromise = null;
+function openDB() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: "id" }); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbPromise;
+}
+async function dbAll() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbPut(item) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(item);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function dbDelete(id) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function dbClear() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* ===== 状態 ===== */
+let items = [];
+let editingId = null;      // 編集中アイテムID（新規はnull）
+let editingImage = "";     // 編集中の切り抜き済み表紙 dataURL
+let editingRating = 0;
+let detailId = null;
+
+const $ = (id) => document.getElementById(id);
+const shelfEl = $("shelf");
+
+function normalizeTitle(s) {
+  return (s || "").normalize("NFKC").toLowerCase().replace(/[\s　・:：\-ー~〜!！?？「」『』()（）\[\]]/g, "");
+}
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function starText(n) { return n > 0 ? "★".repeat(n) + "☆".repeat(5 - n) : ""; }
+
+/* ===== 一覧描画 ===== */
+function visibleItems() {
+  const q = $("searchInput").value.trim().toLowerCase();
+  let list = items.slice();
+  if (q) {
+    list = list.filter((it) =>
+      (it.title || "").toLowerCase().includes(q) ||
+      (it.theater || "").toLowerCase().includes(q) ||
+      (it.memo || "").toLowerCase().includes(q));
+  }
+  const sort = $("sortSelect").value;
+  const dateKey = (it) => it.date || "";
+  if (sort === "date-desc") list.sort((a, b) => dateKey(b).localeCompare(dateKey(a)) || (b.createdAt - a.createdAt));
+  else if (sort === "date-asc") list.sort((a, b) => (dateKey(a) || "9999").localeCompare(dateKey(b) || "9999") || (a.createdAt - b.createdAt));
+  else if (sort === "title") list.sort((a, b) => (a.title || "").localeCompare(b.title || "", "ja"));
+  else if (sort === "rating") list.sort((a, b) => (b.rating - a.rating) || dateKey(b).localeCompare(dateKey(a)));
+  return list;
+}
+function render() {
+  const list = visibleItems();
+  $("countLabel").textContent = items.length ? `本棚に ${items.length} 冊` + (list.length !== items.length ? `（表示中 ${list.length} 冊）` : "") : "";
+  $("emptyState").classList.toggle("hidden", items.length !== 0);
+  $("noResult").classList.toggle("hidden", !(items.length > 0 && list.length === 0));
+  shelfEl.innerHTML = list.map((it) => `
+    <button class="book" type="button" data-id="${esc(it.id)}">
+      <span class="cover-wrap">
+        ${it.image ? `<img class="cover" src="${it.image}" alt="${esc(it.title)} の表紙" loading="lazy">`
+                   : `<span class="no-cover">表紙なし</span>`}
+        <span class="plank" style="display:block"></span>
+      </span>
+      <span class="b-title" style="display:block">${esc(it.title)}</span>
+      ${it.rating ? `<span class="b-stars" style="display:block">${starText(it.rating)}</span>` : ""}
+      <span class="b-meta" style="display:block">${esc([it.date, it.theater].filter(Boolean).join(" / "))}</span>
+    </button>`).join("");
+  shelfEl.querySelectorAll(".book").forEach((el) => {
+    el.addEventListener("click", () => openDetail(el.dataset.id));
+  });
+}
+async function reload() {
+  items = await dbAll();
+  render();
+}
+
+/* ===== 詳細 ===== */
+function openDetail(id) {
+  const it = items.find((x) => x.id === id);
+  if (!it) return;
+  detailId = id;
+  $("detailTitle").textContent = it.title;
+  const cover = $("detailCover");
+  if (it.image) { cover.src = it.image; cover.classList.remove("hidden"); }
+  else cover.classList.add("hidden");
+  const meta = [];
+  if (it.date) meta.push("鑑賞日: " + it.date);
+  if (it.theater) meta.push("映画館: " + it.theater);
+  if (it.rating) meta.push("評価: " + starText(it.rating));
+  $("detailMeta").textContent = meta.join("　");
+  const memo = $("detailMemo");
+  if (it.memo) { memo.textContent = it.memo; memo.classList.remove("hidden"); }
+  else memo.classList.add("hidden");
+  $("detailModalBack").classList.remove("hidden");
+}
+
+/* ===== 追加・編集 ===== */
+function renderStars() {
+  $("starsBox").innerHTML = [1,2,3,4,5].map((n) =>
+    `<button type="button" data-n="${n}" class="${n <= editingRating ? "on" : ""}" aria-label="評価${n}">★</button>`).join("");
+  $("starsBox").querySelectorAll("button").forEach((b) => {
+    b.addEventListener("click", () => {
+      const n = Number(b.dataset.n);
+      editingRating = (editingRating === n) ? 0 : n;
+      renderStars();
+    });
+  });
+}
+function updateCoverPreview() {
+  const img = $("coverPreview");
+  if (editingImage) { img.src = editingImage; img.classList.remove("hidden"); }
+  else img.classList.add("hidden");
+  $("recropBtn").classList.toggle("hidden", !editingImage);
+}
+function checkDuplicate() {
+  const norm = normalizeTitle($("titleInput").value);
+  const warn = $("dupWarn");
+  if (!norm) { warn.classList.add("hidden"); return null; }
+  const dup = items.find((it) => it.id !== editingId && normalizeTitle(it.title) === norm);
+  if (dup) {
+    warn.innerHTML = `<strong>同じタイトルが既に本棚にあります。</strong>` +
+      esc(dup.title) + (dup.date ? `（鑑賞日: ${esc(dup.date)}）` : "") +
+      `。買い直し・2冊目でなければ、重複登録になっていないか確認してください。`;
+    warn.classList.remove("hidden");
+  } else warn.classList.add("hidden");
+  return dup || null;
+}
+function openEdit(id) {
+  editingId = id || null;
+  const it = id ? items.find((x) => x.id === id) : null;
+  $("editTitle").textContent = it ? "パンフレットを編集" : "パンフレットを追加";
+  $("titleInput").value = it ? it.title : "";
+  $("dateInput").value = it ? (it.date || "") : new Date().toISOString().slice(0, 10);
+  $("theaterInput").value = it ? (it.theater || "") : "";
+  $("memoInput").value = it ? (it.memo || "") : "";
+  editingRating = it ? (it.rating || 0) : 0;
+  editingImage = it ? (it.image || "") : "";
+  $("deleteBtn").classList.toggle("hidden", !it);
+  renderStars();
+  updateCoverPreview();
+  checkDuplicate();
+  $("detailModalBack").classList.add("hidden");
+  $("editModalBack").classList.remove("hidden");
+}
+async function saveEdit() {
+  const title = $("titleInput").value.trim();
+  if (!title) { alert("タイトルを入力してください。"); $("titleInput").focus(); return; }
+  const dup = checkDuplicate();
+  if (dup && !confirm(`同じタイトル「${dup.title}」が既に本棚にあります。このまま保存しますか？`)) return;
+  const now = Date.now();
+  const existing = editingId ? items.find((x) => x.id === editingId) : null;
+  const item = {
+    id: editingId || (now.toString(36) + Math.random().toString(36).slice(2, 8)),
+    title,
+    date: $("dateInput").value || "",
+    theater: $("theaterInput").value.trim(),
+    rating: editingRating,
+    memo: $("memoInput").value.trim(),
+    image: editingImage || "",
+    createdAt: existing ? existing.createdAt : now,
+    updatedAt: now,
+  };
+  try {
+    await dbPut(item);
+  } catch (e) {
+    alert("保存できませんでした。端末の空き容量やブラウザの保存設定を確認してください。");
+    return;
+  }
+  $("editModalBack").classList.add("hidden");
+  await reload();
+}
+
+/* ===== 切り抜き ===== */
+let cropSource = null;   // 回転適用済みの元画像 canvas
+let cropRect = null;     // {x,y,w,h} 0..1 正規化
+let cropAutoRect = null;
+
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("画像を読み込めませんでした")); };
+    img.src = url;
+  });
+}
+function imageToCanvas(img, maxSide) {
+  const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+/* 単色背景（余白）を検出して、表紙らしい範囲を推定する */
+function autoDetectRect(canvas) {
+  const maxSide = 400;
+  const scale = Math.min(1, maxSide / Math.max(canvas.width, canvas.height));
+  const w = Math.max(1, Math.round(canvas.width * scale));
+  const h = Math.max(1, Math.round(canvas.height * scale));
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, w, h);
+  let data;
+  try { data = ctx.getImageData(0, 0, w, h).data; }
+  catch (e) { return { x: 0.02, y: 0.02, w: 0.96, h: 0.96 }; }
+  // 四隅の平均色を背景色とみなす
+  const corners = [[2,2],[w-3,2],[2,h-3],[w-3,h-3]];
+  let br = 0, bg = 0, bb = 0;
+  corners.forEach(([x, y]) => {
+    const i = (y * w + x) * 4;
+    br += data[i]; bg += data[i+1]; bb += data[i+2];
+  });
+  br /= 4; bg /= 4; bb /= 4;
+  const TH = 42; // 背景との色差しきい値
+  const rowHas = new Array(h).fill(0);
+  const colHas = new Array(w).fill(0);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const d = Math.abs(data[i]-br) + Math.abs(data[i+1]-bg) + Math.abs(data[i+2]-bb);
+      if (d > TH) { rowHas[y]++; colHas[x]++; }
+    }
+  }
+  // ノイズ除去: 行・列の数%未満しか前景がない行列は無視
+  const rowTh = Math.max(2, w * 0.01);
+  const colTh = Math.max(2, h * 0.01);
+  let top = 0, bottom = h - 1, left = 0, right = w - 1;
+  while (top < h && rowHas[top] < rowTh) top++;
+  while (bottom > top && rowHas[bottom] < rowTh) bottom--;
+  while (left < w && colHas[left] < colTh) left++;
+  while (right > left && colHas[right] < colTh) right--;
+  if (right - left < w * 0.15 || bottom - top < h * 0.15) {
+    return { x: 0.02, y: 0.02, w: 0.96, h: 0.96 };
+  }
+  const padX = w * 0.005, padY = h * 0.005;
+  const x0 = Math.max(0, left - padX), y0 = Math.max(0, top - padY);
+  const x1 = Math.min(w, right + 1 + padX), y1 = Math.min(h, bottom + 1 + padY);
+  return { x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h };
+}
+function drawCropRect() {
+  const stage = $("cropStage"), rect = $("cropRect");
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  rect.style.left = (cropRect.x * sw) + "px";
+  rect.style.top = (cropRect.y * sh) + "px";
+  rect.style.width = (cropRect.w * sw) + "px";
+  rect.style.height = (cropRect.h * sh) + "px";
+}
+function openCrop(canvas) {
+  cropSource = canvas;
+  cropAutoRect = autoDetectRect(canvas);
+  cropRect = Object.assign({}, cropAutoRect);
+  $("cropImg").src = canvas.toDataURL("image/jpeg", 0.9);
+  $("cropModalBack").classList.remove("hidden");
+  requestAnimationFrame(drawCropRect);
+}
+async function handlePhotoFile(file) {
+  if (!file) return;
+  try {
+    const img = await loadImageFile(file);
+    openCrop(imageToCanvas(img, 2000));
+  } catch (e) {
+    alert("画像を読み込めませんでした。別の写真で試してください。");
+  }
+}
+/* ドラッグ操作 */
+(function setupCropDrag() {
+  const stage = $("cropStage"), rect = $("cropRect");
+  let drag = null;
+  function pos(e) {
+    const r = stage.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  }
+  rect.addEventListener("pointerdown", (e) => {
+    const edge = e.target.dataset ? e.target.dataset.edge : null;
+    drag = { edge: edge || "move", start: pos(e), orig: Object.assign({}, cropRect) };
+    rect.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  rect.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const p = pos(e);
+    const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+    const o = drag.orig;
+    let { x, y, w, h } = o;
+    const MIN = 0.05;
+    if (drag.edge === "move") {
+      x = Math.min(Math.max(0, o.x + dx), 1 - o.w);
+      y = Math.min(Math.max(0, o.y + dy), 1 - o.h);
+    } else {
+      if (drag.edge === "w") { const nx = Math.min(Math.max(0, o.x + dx), o.x + o.w - MIN); w = o.w - (nx - o.x); x = nx; }
+      if (drag.edge === "e") { w = Math.min(Math.max(MIN, o.w + dx), 1 - o.x); }
+      if (drag.edge === "n") { const ny = Math.min(Math.max(0, o.y + dy), o.y + o.h - MIN); h = o.h - (ny - o.y); y = ny; }
+      if (drag.edge === "s") { h = Math.min(Math.max(MIN, o.h + dy), 1 - o.y); }
+    }
+    cropRect = { x, y, w, h };
+    drawCropRect();
+  });
+  const end = () => { drag = null; };
+  rect.addEventListener("pointerup", end);
+  rect.addEventListener("pointercancel", end);
+  window.addEventListener("resize", () => { if (!$("cropModalBack").classList.contains("hidden")) drawCropRect(); });
+})();
+function applyCrop() {
+  const sx = Math.round(cropRect.x * cropSource.width);
+  const sy = Math.round(cropRect.y * cropSource.height);
+  const sw = Math.max(1, Math.round(cropRect.w * cropSource.width));
+  const sh = Math.max(1, Math.round(cropRect.h * cropSource.height));
+  const maxW = 900;
+  const scale = Math.min(1, maxW / sw);
+  const c = document.createElement("canvas");
+  c.width = Math.round(sw * scale);
+  c.height = Math.round(sh * scale);
+  c.getContext("2d").drawImage(cropSource, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  editingImage = c.toDataURL("image/jpeg", 0.85);
+  updateCoverPreview();
+  $("cropModalBack").classList.add("hidden");
+}
+function rotateCropSource() {
+  const c = document.createElement("canvas");
+  c.width = cropSource.height;
+  c.height = cropSource.width;
+  const ctx = c.getContext("2d");
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(cropSource, -cropSource.width / 2, -cropSource.height / 2);
+  openCrop(c);
+}
+
+/* ===== エクスポート / インポート ===== */
+function exportJSON() {
+  const payload = { app: "pamphlet-shelf", version: 1, exportedAt: new Date().toISOString(), items };
+  const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "pamphlet-shelf-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function importJSON(file) {
+  let payload;
+  try { payload = JSON.parse(await file.text()); }
+  catch (e) { alert("JSONファイルを読み込めませんでした。"); return; }
+  const list = Array.isArray(payload) ? payload : payload.items;
+  if (!Array.isArray(list)) { alert("パンフレット本棚のエクスポートファイルではないようです。"); return; }
+  const valid = list.filter((it) => it && typeof it.title === "string" && it.title.trim());
+  if (!valid.length) { alert("取り込めるデータがありませんでした。"); return; }
+  const replace = confirm(
+    `${valid.length} 冊を取り込みます。\n\n` +
+    `「OK」: 今の本棚（${items.length} 冊）をすべて置き換える\n` +
+    `「キャンセル」: 今の本棚に追加する（同じIDのものは上書き）`);
+  try {
+    if (replace) await dbClear();
+    for (const it of valid) {
+      await dbPut({
+        id: String(it.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8))),
+        title: it.title.trim(),
+        date: typeof it.date === "string" ? it.date : "",
+        theater: typeof it.theater === "string" ? it.theater : "",
+        rating: Math.min(5, Math.max(0, Number(it.rating) || 0)),
+        memo: typeof it.memo === "string" ? it.memo : "",
+        image: (typeof it.image === "string" && it.image.startsWith("data:image/")) ? it.image : "",
+        createdAt: Number(it.createdAt) || Date.now(),
+        updatedAt: Number(it.updatedAt) || Date.now(),
+      });
+    }
+  } catch (e) {
+    alert("取り込み中に保存できませんでした。端末の空き容量を確認してください。");
+  }
+  await reload();
+  alert("取り込みが終わりました。");
+}
+
+/* ===== イベント ===== */
+$("addBtn").addEventListener("click", () => openEdit(null));
+$("searchInput").addEventListener("input", render);
+$("sortSelect").addEventListener("change", render);
+$("titleInput").addEventListener("input", checkDuplicate);
+$("saveBtn").addEventListener("click", saveEdit);
+$("cancelEditBtn").addEventListener("click", () => $("editModalBack").classList.add("hidden"));
+$("deleteBtn").addEventListener("click", async () => {
+  const it = items.find((x) => x.id === editingId);
+  if (!it) return;
+  if (!confirm(`「${it.title}」を本棚から削除しますか？この操作は戻せません。`)) return;
+  await dbDelete(editingId);
+  $("editModalBack").classList.add("hidden");
+  await reload();
+});
+$("cameraBtn").addEventListener("click", () => $("cameraInput").click());
+$("fileBtn").addEventListener("click", () => $("fileInput").click());
+$("cameraInput").addEventListener("change", (e) => { handlePhotoFile(e.target.files[0]); e.target.value = ""; });
+$("fileInput").addEventListener("change", (e) => { handlePhotoFile(e.target.files[0]); e.target.value = ""; });
+$("recropBtn").addEventListener("click", async () => {
+  if (!editingImage) return;
+  const img = new Image();
+  img.onload = () => openCrop(imageToCanvas(img, 2000));
+  img.src = editingImage;
+});
+$("cropApplyBtn").addEventListener("click", applyCrop);
+$("cropAutoBtn").addEventListener("click", () => { cropRect = Object.assign({}, cropAutoRect); drawCropRect(); });
+$("cropRotateBtn").addEventListener("click", rotateCropSource);
+$("cropCancelBtn").addEventListener("click", () => $("cropModalBack").classList.add("hidden"));
+$("detailCloseBtn").addEventListener("click", () => $("detailModalBack").classList.add("hidden"));
+$("detailEditBtn").addEventListener("click", () => openEdit(detailId));
+$("exportBtn").addEventListener("click", exportJSON);
+$("importBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", (e) => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ""; });
+["editModalBack", "cropModalBack", "detailModalBack"].forEach((id) => {
+  $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).classList.add("hidden"); });
+});
+
+reload().catch(() => {
+  $("countLabel").textContent = "保存データを読み込めませんでした。ブラウザの設定（プライベートモード等）を確認してください。";
+});
+</script>
+<script data-goatcounter="https://astroboy297.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
