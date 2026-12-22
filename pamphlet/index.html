@@ -2,12 +2,12 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://astroboy297.goatcounter.com; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://astroboy297.goatcounter.com https://crrrbxjntvpflfbjdkbp.supabase.co wss://crrrbxjntvpflfbjdkbp.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <title>映画パンフレット本棚</title>
-<meta name="description" content="映画パンフレットの表紙を撮影して切り抜き、本棚のように並べて管理するツールです。データは端末内だけに保存されます。">
+<meta name="description" content="映画パンフレットの表紙を撮影して切り抜き、本棚のように並べて管理するツールです。ログインしたユーザーごとに本棚が分かれます。">
 <style>
 /* Design tokens: Open Props (MIT License, Copyright (c) Adam Argyle) - subset copied inline, no CDN. See DESIGN.md */
 :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#30363d;--text:#e6edf3;--muted:#9da7b3;--size-1:.25rem;--size-2:.5rem;--size-3:1rem;--size-4:1.25rem;--size-5:1.5rem;--size-7:2rem;--size-8:3rem;--radius-1:2px;--radius-2:5px;--radius-3:1rem;--radius-round:1e5px;--border-size-1:1px;--shadow-color:220 3% 15%;--shadow-strength:1%;--shadow-2:0 3px 5px -2px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 4%)),0 7px 14px -5px hsl(var(--shadow-color)/calc(var(--shadow-strength) + 6%))}
@@ -84,6 +84,7 @@ button{font-family:inherit}
 .crop-hint{color:var(--muted);font-size:.88rem;margin:0 0 12px}
 footer{text-align:center;color:#6e7681;font-size:12px;margin-top:40px}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="wrap">
@@ -92,10 +93,48 @@ footer{text-align:center;color:#6e7681;font-size:12px;margin-top:40px}
   <p class="sub">パンフレットの表紙を撮影して切り抜き、本棚のように並べて「どれ買ったっけ」をなくすための管理ツールです。</p>
 
   <div class="notice">
-    <strong>データはこの端末の中だけに保存されます。</strong>
-    表紙写真・タイトル・メモなどはブラウザ内（IndexedDB）に保存され、サーバーへ送信されることはありません。
-    その代わり、ブラウザのデータを消したり別の端末で開いたりすると本棚は引き継がれません。
-    機種変更やバックアップには、下の「エクスポート」でJSONファイルを保存しておいてください。
+    <strong>本棚はログインしたユーザーごとに分かれます。</strong>
+    表紙写真・タイトル・メモなどは食事管理と同じSupabaseに保存され、行レベルセキュリティ（RLS）で
+    自分の記録だけが見える形になっています。他のユーザーの本棚は表示されません。
+    機種変更しても同じメールアドレスでログインすれば引き継げます。バックアップには「エクスポート」も使えます。
+  </div>
+  <div class="notice hidden" id="setupWarn">
+    <strong>保存先テーブルがまだ作成されていません。</strong>
+    SupabaseのSQL Editorで案内済みのSQLを1回実行すると、本棚が使えるようになります。
+  </div>
+  <div class="notice hidden" id="legacyWarn">
+    <strong>この端末に、旧・端末内保存の本棚データが残っています。</strong>
+    <span id="legacyCount"></span>
+    <div class="actions" style="margin-top:8px">
+      <button class="btn primary" id="legacyImportBtn" type="button">ログイン中の本棚へ取り込む</button>
+      <button class="btn" id="legacyDismissBtn" type="button">取り込まない</button>
+    </div>
+  </div>
+
+  <div class="panel" id="loginBox">
+    <h2>ログイン</h2>
+    <p class="sub">メールアドレスへログインリンクと8桁コードを送ります。食事管理と同じアカウントで大丈夫です。</p>
+    <div class="field">
+      <label for="emailInput">メールアドレス</label>
+      <input type="email" id="emailInput" autocomplete="email" placeholder="you@example.com">
+    </div>
+    <div class="actions" style="margin-bottom:12px">
+      <button class="btn primary" id="loginBtn" type="button">ログインリンクとコードを送る</button>
+    </div>
+    <div class="field">
+      <label for="otpInput">8桁コード（メールに届いた数字）</label>
+      <input type="text" id="otpInput" inputmode="numeric" autocomplete="one-time-code" placeholder="12345678">
+    </div>
+    <div class="actions">
+      <button class="btn" id="otpBtn" type="button">コードでログイン</button>
+    </div>
+    <p class="sub" id="authMsg" style="margin:12px 0 0"></p>
+  </div>
+
+  <div id="appBox" class="hidden">
+  <div class="actions" style="margin-bottom:12px;align-items:center">
+    <span class="count" id="userEmail" style="margin:0"></span>
+    <button class="btn" id="logoutBtn" type="button">ログアウト</button>
   </div>
 
   <div class="actions" style="margin-bottom:16px">
@@ -124,6 +163,7 @@ footer{text-align:center;color:#6e7681;font-size:12px;margin-top:40px}
   <div class="empty hidden" id="noResult">
     <p>検索に合うパンフレットがありません。</p>
   </div>
+  </div><!-- /appBox -->
 
   <footer>© ASTROBOY297</footer>
 </div>
@@ -216,54 +256,63 @@ footer{text-align:center;color:#6e7681;font-size:12px;margin-top:40px}
 
 <script>
 "use strict";
-/* ===== IndexedDB ===== */
-const DB_NAME = "pamphlet-shelf";
-const STORE = "items";
-let dbPromise = null;
-function openDB() {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: "id" }); };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-  return dbPromise;
+/* ===== Supabase（食事管理と同じプロジェクト、RLSでユーザー分離） ===== */
+const SUPABASE_URL = "https://crrrbxjntvpflfbjdkbp.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNycnJieGpudHZwZmxmYmpka2JwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NjAwODIsImV4cCI6MjExMzAzNjA4Mn0.PPB0fb-d_cEevaRsyEYA_QcWGZmaH4d09_knjoDMCCs";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
+});
+let currentUser = null;
+function isMissingTable(err) {
+  const m = String((err && (err.code || err.message)) || "");
+  return /42P01|PGRST205|does not exist|schema cache/i.test(m);
+}
+function rowToItem(r) {
+  return {
+    id: r.id, title: r.title, date: r.watched_date || "", theater: r.theater || "",
+    rating: r.rating || 0, memo: r.memo || "", image: r.image_data || "",
+    createdAt: Date.parse(r.created_at) || 0, updatedAt: Date.parse(r.updated_at) || 0,
+  };
+}
+function itemToRow(it) {
+  return {
+    id: it.id, user_id: currentUser.id, title: it.title,
+    watched_date: it.date || null, theater: it.theater || null,
+    rating: it.rating || 0, memo: it.memo || null, image_data: it.image || null,
+    updated_at: new Date().toISOString(),
+  };
 }
 async function dbAll() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
-  });
+  const { data, error } = await sb.from("pamphlets").select("*").order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data || []).map(rowToItem);
 }
 async function dbPut(item) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(item);
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-  });
+  const { error } = await sb.from("pamphlets").upsert(itemToRow(item));
+  if (error) throw error;
 }
 async function dbDelete(id) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).delete(id);
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-  });
+  const { error } = await sb.from("pamphlets").delete().eq("id", id);
+  if (error) throw error;
 }
 async function dbClear() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).clear();
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
+  const { error } = await sb.from("pamphlets").delete().eq("user_id", currentUser.id);
+  if (error) throw error;
+}
+/* 旧・端末内保存（IndexedDB）の残データ確認 */
+function legacyItems() {
+  return new Promise((resolve) => {
+    let req;
+    try { req = indexedDB.open("pamphlet-shelf", 1); } catch (e) { resolve([]); return; }
+    req.onupgradeneeded = () => { try { req.result.createObjectStore("items", { keyPath: "id" }); } catch (e) {} };
+    req.onsuccess = () => {
+      try {
+        const get = req.result.transaction("items", "readonly").objectStore("items").getAll();
+        get.onsuccess = () => resolve(get.result || []);
+        get.onerror = () => resolve([]);
+      } catch (e) { resolve([]); }
+    };
+    req.onerror = () => resolve([]);
   });
 }
 
@@ -404,7 +453,7 @@ async function saveEdit() {
   const now = Date.now();
   const existing = editingId ? items.find((x) => x.id === editingId) : null;
   const item = {
-    id: editingId || (now.toString(36) + Math.random().toString(36).slice(2, 8)),
+    id: editingId || crypto.randomUUID(),
     title,
     date: $("dateInput").value || "",
     theater: $("theaterInput").value.trim(),
@@ -417,7 +466,7 @@ async function saveEdit() {
   try {
     await dbPut(item);
   } catch (e) {
-    alert("保存できませんでした。端末の空き容量やブラウザの保存設定を確認してください。");
+    alert(isMissingTable(e) ? "保存先テーブルがまだ作成されていません。Supabaseで案内済みのSQLを実行してください。" : "保存できませんでした。通信状態を確認して、もう一度試してください。");
     return;
   }
   $("editModalBack").classList.add("hidden");
@@ -561,13 +610,13 @@ function applyCrop() {
   const sy = Math.round(cropRect.y * cropSource.height);
   const sw = Math.max(1, Math.round(cropRect.w * cropSource.width));
   const sh = Math.max(1, Math.round(cropRect.h * cropSource.height));
-  const maxW = 900;
+  const maxW = 720;
   const scale = Math.min(1, maxW / sw);
   const c = document.createElement("canvas");
   c.width = Math.round(sw * scale);
   c.height = Math.round(sh * scale);
   c.getContext("2d").drawImage(cropSource, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  editingImage = c.toDataURL("image/jpeg", 0.85);
+  editingImage = c.toDataURL("image/jpeg", 0.8);
   updateCoverPreview();
   $("cropModalBack").classList.add("hidden");
 }
@@ -610,7 +659,7 @@ async function importJSON(file) {
     if (replace) await dbClear();
     for (const it of valid) {
       await dbPut({
-        id: String(it.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8))),
+        id: (/^[0-9a-f-]{36}$/i.test(String(it.id || "")) ? String(it.id) : crypto.randomUUID()),
         title: it.title.trim(),
         date: typeof it.date === "string" ? it.date : "",
         theater: typeof it.theater === "string" ? it.theater : "",
@@ -622,7 +671,7 @@ async function importJSON(file) {
       });
     }
   } catch (e) {
-    alert("取り込み中に保存できませんでした。端末の空き容量を確認してください。");
+    alert(isMissingTable(e) ? "保存先テーブルがまだ作成されていません。Supabaseで案内済みのSQLを実行してください。" : "取り込み中に保存できませんでした。通信状態を確認してください。");
   }
   await reload();
   alert("取り込みが終わりました。");
@@ -666,9 +715,93 @@ $("importFile").addEventListener("change", (e) => { if (e.target.files[0]) impor
   $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).classList.add("hidden"); });
 });
 
-reload().catch(() => {
-  $("countLabel").textContent = "保存データを読み込めませんでした。ブラウザの設定（プライベートモード等）を確認してください。";
+/* ===== 認証 ===== */
+async function setUser(u) {
+  currentUser = u;
+  $("loginBox").classList.toggle("hidden", !!u);
+  $("appBox").classList.toggle("hidden", !u);
+  if (!u) { items = []; render(); $("setupWarn").classList.add("hidden"); $("legacyWarn").classList.add("hidden"); return; }
+  $("userEmail").textContent = u.email + " でログイン中";
+  try {
+    await reload();
+    $("setupWarn").classList.add("hidden");
+  } catch (e) {
+    if (isMissingTable(e)) $("setupWarn").classList.remove("hidden");
+    else $("countLabel").textContent = "本棚を読み込めませんでした。通信状態を確認してください。";
+  }
+  const legacy = await legacyItems();
+  if (legacy.length) {
+    $("legacyCount").textContent = `（${legacy.length} 冊）`;
+    $("legacyWarn").classList.remove("hidden");
+    $("legacyImportBtn").onclick = async () => {
+      try {
+        for (const it of legacy) {
+          await dbPut({ id: crypto.randomUUID(), title: it.title, date: it.date || "",
+            theater: it.theater || "", rating: it.rating || 0, memo: it.memo || "",
+            image: it.image || "", createdAt: it.createdAt || Date.now(), updatedAt: Date.now() });
+        }
+        indexedDB.deleteDatabase("pamphlet-shelf");
+        $("legacyWarn").classList.add("hidden");
+        await reload();
+        alert("取り込みが終わりました。");
+      } catch (e) {
+        alert(isMissingTable(e) ? "保存先テーブルがまだ作成されていません。Supabaseで案内済みのSQLを実行してください。" : "取り込みに失敗しました。");
+      }
+    };
+    $("legacyDismissBtn").onclick = () => $("legacyWarn").classList.add("hidden");
+  }
+}
+function authMsg(text) { $("authMsg").textContent = text; }
+$("loginBtn").addEventListener("click", async () => {
+  const email = $("emailInput").value.trim();
+  if (!email) { authMsg("メールアドレスを入力してください。"); return; }
+  try { localStorage.setItem("pamphletLoginEmail", email); } catch (e) {}
+  $("loginBtn").disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  $("loginBtn").disabled = false;
+  if (error) {
+    authMsg(/rate|limit|too many/i.test(error.message)
+      ? "送信回数の上限に達しました。1時間ほど待ってから試してください。"
+      : "送信できませんでした: " + error.message);
+  } else {
+    authMsg("ログインリンクと8桁コードを送りました。メールを確認してください。コードは迷惑メールに入ることもあります。");
+    $("otpInput").focus();
+  }
 });
+$("otpBtn").addEventListener("click", async () => {
+  const email = $("emailInput").value.trim();
+  const token = $("otpInput").value.trim();
+  if (!email) { authMsg("メールアドレスを入力してください。"); return; }
+  if (!/^\d{8}$/.test(token)) { authMsg("8桁の数字コードを入力してください。"); return; }
+  $("otpBtn").disabled = true;
+  const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  $("otpBtn").disabled = false;
+  if (error) {
+    authMsg(/expired|invalid|token/i.test(error.message)
+      ? "コードが正しくないか、有効期限（1時間）が切れています。もう一度コードを送ってください。"
+      : "ログインできませんでした: " + error.message);
+  } else authMsg("ログインしました。");
+});
+$("otpInput").addEventListener("input", (e) => {
+  e.target.value = e.target.value.replace(/\D/g, "").slice(0, 8);
+  if (e.target.value.length === 8 && !$("otpBtn").disabled) $("otpBtn").click();
+});
+$("logoutBtn").addEventListener("click", async () => { await sb.auth.signOut(); });
+document.addEventListener("visibilitychange", () => {
+  try {
+    if (document.visibilityState === "visible") sb.auth.startAutoRefresh();
+    else sb.auth.stopAutoRefresh();
+  } catch (e) {}
+});
+(async () => {
+  try {
+    const saved = localStorage.getItem("pamphletLoginEmail") || localStorage.getItem("mealLoginEmail");
+    if (saved) $("emailInput").value = saved;
+  } catch (e) {}
+  const { data } = await sb.auth.getSession();
+  await setUser(data.session ? data.session.user : null);
+  sb.auth.onAuthStateChange(async (_e, session) => { await setUser(session ? session.user : null); });
+})();
 </script>
 <script data-goatcounter="https://astroboy297.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
