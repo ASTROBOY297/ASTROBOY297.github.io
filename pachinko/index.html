@@ -104,12 +104,19 @@
   .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
   button:focus-visible,a:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
   footer{color:#6e7681;font-size:12px;margin-top:24px;border-top:1px solid var(--border);padding-top:14px}
+  .title-row{display:flex;align-items:center;gap:12px}
+  .title-row h1{flex:1}
+  .pixel-row{display:flex;gap:8px;flex:none}
+  .pixel-row canvas{image-rendering:pixelated;display:block}
 </style>
 </head>
 <body>
 <div class="wrap">
   <a class="back" href="../">← トップへ戻る</a>
-  <h1>🎰 パチンコ・スロット履歴計算（手入力版）</h1>
+  <div class="title-row">
+    <h1>🎰 パチンコ・スロット履歴計算（手入力版）</h1>
+    <div class="pixel-row" aria-hidden="true"><span data-pixel="slotmachine" data-pixel-size="64"></span><span data-pixel="coin" data-pixel-size="64"></span></div>
+  </div>
   <p class="sub">機種スペックと現在の回転数を手で入力すると、天井・期待値・ボーダーや設定推測の目安をその場で計算します。入力内容はこの端末のブラウザ（localStorage）に保存され、再訪時に復元されます。</p>
 
   <div class="notice">
@@ -670,6 +677,7 @@
   calcSlot();
 })();
 </script>
+<script src="../assets/pixel-grove.js" defer></script>
 <script data-goatcounter="https://astroboy297.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

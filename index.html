@@ -47,6 +47,8 @@
   .card .title { font-size: 17px; font-weight: 700; }
   .card .desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
   footer { text-align: center; color: #6e7681; font-size: 12px; margin-top: 48px; }
+  .pixel-row { display: flex; justify-content: center; gap: var(--size-5); margin: -8px 0 24px; }
+  .pixel-row canvas { image-rendering: pixelated; display: block; }
 </style>
 </head>
 <body>
@@ -55,6 +57,7 @@
   <h1>ASTROBOY297</h1>
   <p class="tagline">ガチ勢ゲーマーで、現役SEです。</p>
   <p class="bio">VALORANT・Apexのデバイスと設定、遅延まわりを<br>数値で確かめながらまとめています。</p>
+  <div class="pixel-row" aria-hidden="true"><span data-pixel="rocket" data-pixel-size="72"></span><span data-pixel="astronaut" data-pixel-size="72"></span></div>
 
   <h2>発信</h2>
   <a class="card" href="https://device-check-memo.hatenablog.com/">
@@ -72,18 +75,18 @@
 
 
   <!-- latest-articles:start -->
-  <h2>最新記事（2026-12-23時点）</h2>
-  <a class="card" href="https://device-check-memo.hatenablog.com/entry/2026/12/23/142011">
-    <div class="title">モニター オーバードライブ設定｜最強にすると逆残像が出る理由と合わせ方</div>
-    <div class="desc">ブログ・2026-12-23</div>
+  <h2>最新記事（2026-12-24時点）</h2>
+  <a class="card" href="https://device-check-memo.hatenablog.com/entry/2026/12/24/103300">
+    <div class="title">プライバシーポリシー</div>
+    <div class="desc">ブログ・2026-12-24</div>
   </a>
-  <a class="card" href="https://device-check-memo.hatenablog.com/entry/2026/12/23/102919">
-    <div class="title">VALORANT TPM・セキュアブート確認手順｜2027年の対象拡大前にtpm.mscとmsinfo32で見る場所</div>
-    <div class="desc">ブログ・2026-12-23</div>
+  <a class="card" href="https://device-check-memo.hatenablog.com/entry/2026/12/24/101755">
+    <div class="title">デュアルモード・トリプルモードモニターの読み方｜4K 240HzとFHD 480Hz、GPUとケーブルで決まる部分</div>
+    <div class="desc">ブログ・2026-12-24</div>
   </a>
-  <a class="card" href="https://device-check-memo.hatenablog.com/entry/2026/12/22/202536">
-    <div class="title">テンキーを残してラピッドトリガーを使うなら｜96・98%キーボードと一部キーだけ磁気の落とし穴</div>
-    <div class="desc">ブログ・2026-12-22</div>
+  <a class="card" href="https://device-check-memo.hatenablog.com/entry/2026/12/23/203025">
+    <div class="title">やっても意味がない遅延設定3つ｜HPET無効化・タイマー強制・メモリクリーナーの見分け方</div>
+    <div class="desc">ブログ・2026-12-23</div>
   </a>
   <a class="card" href="https://note.com/astroboy297/n/n1c270ae9448c">
     <div class="title">いまのPC（i7-10700K＋RTX 4060 Ti＋240Hz）から次に買い替えるなら、スペック表のどこを見るか</div>
@@ -124,6 +127,7 @@
 
   <footer>© ASTROBOY297</footer>
 </div>
+<script src="./assets/pixel-grove.js" defer></script>
 <script data-goatcounter="https://astroboy297.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
