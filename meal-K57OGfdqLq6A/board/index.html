@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://crrrbxjntvpflfbjdkbp.supabase.co wss://crrrbxjntvpflfbjdkbp.supabase.co https://www.jma.go.jp; base-uri 'self'; form-action 'self'; object-src 'none'">
+<title>家の表示板</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<style>body{font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;margin:0;padding:32px}main{max-width:1100px;margin:auto}#clock{font-size:96px;font-weight:700;line-height:1.1}#date{font-size:32px;color:#9da7b3}.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:32px}@media(max-width:700px){.grid{grid-template-columns:1fr}#clock{font-size:64px}}.card{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:24px;font-size:28px;line-height:1.6}h2{font-size:24px;color:#9da7b3;margin:0 0 12px}.meta{font-size:16px;color:#9da7b3}</style>
+</head><body><main>
+<div id="date"></div><div id="clock">--:--</div>
+<div class="grid">
+<section class="card"><h2>奈良の天気（気象庁）</h2><div id="weather">読み込み中…</div></section>
+<section class="card"><h2>今日の家の記録</h2><div id="home">確認中…</div></section>
+</div>
+<p class="meta">天気は気象庁の公開データ（キー不要）を30分ごとに取得します。家の記録はログインした本人のものだけ表示します。</p>
+</main><script>
+const sb=window.supabase.createClient("https://crrrbxjntvpflfbjdkbp.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNycnJieGpudHZwZmxmYmpka2JwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NjAwODIsImV4cCI6MjExMzAzNjA4Mn0.PPB0fb-d_cEevaRsyEYA_QcWGZmaH4d09_knjoDMCCs",{auth:{persistSession:true,autoRefreshToken:true,storage:window.localStorage}});
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function tick(){const d=new Date();$("clock").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");$("date").textContent=d.toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"long"})}
+tick();setInterval(tick,10000);
+async function weather(){
+  try{
+    const r=await fetch("https://www.jma.go.jp/bosai/forecast/data/forecast/290000.json");
+    const j=await r.json();
+    const area=j[0].timeSeries[0].areas[0];
+    const temps=j[0].timeSeries[2]?.areas[0]?.temps||[];
+    $("weather").innerHTML=esc(area.weathers[0])+(temps.length?`<br>気温 ${esc(temps.join(" / "))}℃`:"")+`<br><span class="meta">${esc(j[0].reportDatetime.slice(0,16).replace("T"," "))} 発表</span>`;
+  }catch(e){$("weather").textContent="天気を取得できませんでした"}
+}
+weather();setInterval(weather,1800000);
+async function home(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){$("home").innerHTML='ログインが必要です。<a href="../" style="color:#58a6ff">食事管理でログイン</a>してから開いてください。';return}
+  const d=new Date();const today=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const {data,error}=await sb.from("health_logs").select("*").eq("log_date",today).maybeSingle();
+  if(error||!data){$("home").textContent="今日の記録はまだありません";return}
+  const parts=[];
+  if(data.room_temp_c!=null)parts.push("室温 "+Number(data.room_temp_c)+"℃");
+  if(data.room_humidity!=null)parts.push("湿度 "+Number(data.room_humidity)+"%");
+  if(data.ventilated_at)parts.push("換気 "+String(data.ventilated_at).slice(11,16));
+  if(data.home_memo)parts.push(esc(data.home_memo));
+  if(data.condition_score!=null)parts.push("体調 "+Number(data.condition_score)+"/5");
+  if(data.sleep_hours!=null)parts.push("睡眠 "+Number(data.sleep_hours)+"時間");
+  $("home").innerHTML=parts.length?parts.join("<br>"):"今日の記録はまだありません";
+}
+home();setInterval(home,300000);
+</script></body></html>

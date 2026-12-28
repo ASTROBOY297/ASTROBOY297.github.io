@@ -1,0 +1,21 @@
+title = "astroboy297 public site gitleaks config"
+
+[extend]
+useDefault = true
+
+# 仕分け済み（2026-12-27本人承認）: Supabase anon key（公開前提・RLS保護）とlocalStorageキー名のみを許可
+[[allowlists]]
+description = "Supabase anon key (public, RLS protected) in meal and pamphlet pages"
+targetRules = ["jwt"]
+paths = [
+  '''meal-[^/]+/index\.html$''',
+  '''pamphlet/index\.html$''',
+  '''meal-[^/]+/board/index\.html$''',
+]
+
+[[allowlists]]
+description = "localStorage key name (not a secret) in pachinko page"
+targetRules = ["generic-api-key"]
+paths = [
+  '''pachinko/index\.html$''',
+]

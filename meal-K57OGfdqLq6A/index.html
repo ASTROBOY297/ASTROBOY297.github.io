@@ -60,6 +60,7 @@ a{color:#79b8ff}footer{text-align:center;color:#6e7681;font-size:12px;margin-top
 <li>今日の提案が登録した食事内容を参照してアドバイスするようにしました</li>
 <li>ログイン状態を長く保ち、メールアドレスを覚えて8桁コード入力で自動ログインするようにしました</li>
 <li>体調記録（体調スコア・睡眠時間・メモ）と直近30日の推移を追加（健康管理を食事管理へ統合）</li>
+<li>家の状態（室温・湿度・換気時刻・メモ）記録と、天気＋今日の記録の表示板を追加</li>
 </ul>
 </details>
 <script>
@@ -237,6 +238,21 @@ d.addEventListener("toggle",function(){try{localStorage.setItem("mealPatchNote",
 <div id="healthList"></div>
 <p class="meta">体調記録は日々の振り返り用のメモです。医療判断・診断はしません。体調に不安がある場合は医療機関に相談してください。体重は上の「体重の推移」で記録します。</p>
 </section>
+<section class="card" id="homeCard">
+<h2>家の状態</h2>
+<div class="grid">
+<div><label>室温（℃）</label><input id="homeTemp" type="number" min="-10" max="45" step="0.1" placeholder="例：21.5"></div>
+<div><label>湿度（%）</label><input id="homeHumidity" type="number" min="0" max="100" step="1" placeholder="例：45"></div>
+<div><label>換気した時刻</label><input id="homeVentilated" type="time"></div>
+<div><label>家のメモ</label><input id="homeMemo" maxlength="200" placeholder="例：お風呂上がり、外出中"></div>
+</div>
+<div style="height:10px"></div>
+<button class="primary" id="saveHomeBtn">家の状態を記録</button>
+<button class="secondary" id="homeNowBtn">今換気した</button>
+<div class="msg" id="homeMsg"></div>
+<div id="homeList"></div>
+<p class="meta">手入力の記録です。センサー自動取得ではありません。表示板は<a href="board/">こちら</a>（ログイン必須）。</p>
+</section>
 <section class="card" id="weeklyCard">
 <h2>週間レポート（直近7日）</h2>
 <div id="weeklyReport"><p class="meta">記録から自動で集計します。</p></div>
@@ -386,6 +402,8 @@ $("analyzeBtn").onclick=analyzePhoto;
 $("barcodeBtn").onclick=scanBarcode;
 $("saveWeightBtn").onclick=saveWeight;
 $("saveHealthBtn").onclick=saveHealth;
+  $("saveHomeBtn").onclick=saveHome;
+  $("homeNowBtn").onclick=()=>{const d=new Date();$("homeVentilated").value=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");saveHome()};
 $("addFavoriteBtn").onclick=addFavorite;
 $("textSearchBtn").onclick=searchByName;
 $("consultBtn").onclick=consultAi;
@@ -878,7 +896,7 @@ async function loadExtras(){
     const {data,error}=await sb.from("health_logs").select("*").gte("log_date",start).order("log_date",{ascending:true});
     if(error)throw error; healthLogs=data||[]; healthAvailable=true;
   }catch(_){healthLogs=[];healthAvailable=false}
-  renderWeights();renderFavorites();renderHealth();renderWeekly();
+  renderWeights();renderFavorites();renderHealth();renderHome();renderWeekly();
 }
 function setupNote(kind){return `<p class="meta">${kind}テーブルが未作成のため、まだ使えません。サーバー側のSQL実行後に使えるようになります（他の機能はそのまま使えます）。</p>`}
 function renderWeights(){
@@ -953,6 +971,30 @@ async function saveHealth(){
   const {error}=await sb.from("health_logs").upsert({user_id:user.id,log_date:date,condition_score:score,sleep_hours:sleep,memo:memo||null},{onConflict:"user_id,log_date"});
   if(error){setMsg("healthMsg","保存できませんでした: "+error.message,"error");return}
   setMsg("healthMsg","体調を記録しました。","ok");await loadExtras();
+}
+
+function renderHome(){
+  const box=$("homeList");if(!box)return;
+  if(!healthAvailable){box.innerHTML=setupNote("家の状態");return}
+  const rows=[...healthLogs].reverse().filter(h=>h.room_temp_c!=null||h.room_humidity!=null||h.ventilated_at||h.home_memo).slice(0,7);
+  box.innerHTML=rows.length?rows.map(h=>`<div class="item"><span class="itemTitle">${esc(h.log_date)}</span>${h.room_temp_c!=null?`　室温 ${Number(h.room_temp_c)}℃`:""}${h.room_humidity!=null?`　湿度 ${Number(h.room_humidity)}%`:""}${h.ventilated_at?`　換気 ${esc(String(h.ventilated_at).slice(11,16))}`:""}${h.home_memo?`<br><span class="meta">${esc(h.home_memo)}</span>`:""}</div>`).join(""):'<p class="meta">まだ家の状態の記録がありません。</p>';
+}
+async function saveHome(){
+  if(!healthAvailable){setMsg("homeMsg","記録テーブルが未作成です。サーバー側のSQL実行後に使えます。","error");return}
+  const temp=$("homeTemp").value?Number($("homeTemp").value):null;
+  const hum=$("homeHumidity").value?Number($("homeHumidity").value):null;
+  const vent=$("homeVentilated").value;
+  const memo=$("homeMemo").value.trim();
+  if(temp==null&&hum==null&&!vent&&!memo){setMsg("homeMsg","室温・湿度・換気時刻・メモのいずれかを入力してください。","error");return}
+  if(hum!=null&&!(hum>=0&&hum<=100)){setMsg("homeMsg","湿度は0〜100%で入力してください。","error");return}
+  const payload={user_id:user.id,log_date:localDate()};
+  if(temp!=null)payload.room_temp_c=temp;
+  if(hum!=null)payload.room_humidity=hum;
+  if(vent)payload.ventilated_at=new Date(localDate()+"T"+vent+":00").toISOString();
+  if(memo)payload.home_memo=memo;
+  const {error}=await sb.from("health_logs").upsert(payload,{onConflict:"user_id,log_date"});
+  if(error){setMsg("homeMsg","保存できませんでした（列追加SQLが未実行の可能性があります）: "+error.message,"error");return}
+  setMsg("homeMsg","家の状態を記録しました。","ok");await loadExtras();
 }
 window.deleteHealth=async id=>{
   if(!confirm("この体調記録を削除しますか？"))return;
