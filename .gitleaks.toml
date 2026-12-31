@@ -11,6 +11,8 @@ paths = [
   '''meal-[^/]+/index\.html$''',
   '''pamphlet/index\.html$''',
   '''meal-[^/]+/board/index\.html$''',
+  '''contact/index\.html$''',
+  '''contact/admin/index\.html$''',
 ]
 
 [[allowlists]]

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://crrrbxjntvpflfbjdkbp.supabase.co wss://crrrbxjntvpflfbjdkbp.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>問い合わせ管理ボード</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#30363d;--text:#e6edf3;--muted:#9da7b3;--accent:#238636;--blue:#58a6ff;--warn:#d29922;--danger:#ff9aa5;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.65;font-size:16px}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 64px}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.back{display:inline-block;margin:4px 0 16px}
+h1{font-size:28px;line-height:1.35;margin:0 0 8px}
+h2{font-size:18px;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 24px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:16px;font-family:inherit}
+.field textarea{min-height:72px;resize:vertical}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:15px;cursor:pointer;font-family:inherit}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.danger{border-color:#7a2d2d;color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.toolbar select{padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:16px}
+.counts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--border);font-size:12px;color:var(--muted)}
+.badge.new{color:#7ee787;border-color:var(--accent)}
+.badge.doing{color:var(--warn);border-color:#6b5518}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card h3{font-size:16px;margin:8px 0 4px;overflow-wrap:anywhere}
+.meta{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px;margin:12px 0}
+.hidden{display:none!important}
+.msg{color:var(--muted);margin:12px 0 0}
+.empty{text-align:center;color:var(--muted);padding:32px 16px;border:1px dashed var(--border);border-radius:var(--radius)}
+footer{text-align:center;color:#8b949e;font-size:12px;margin-top:48px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+</head>
+<body>
+<main class="wrap">
+<a class="back" href="../../">← トップへ戻る</a>
+<h1>問い合わせ管理ボード</h1>
+<p class="sub">本人ログイン専用です。未対応・対応中・完了をここで管理します。</p>
+
+<section class="panel" id="loginPanel" aria-labelledby="login-title">
+<h2 id="login-title">ログイン</h2>
+<div class="field"><label for="loginEmail">メールアドレス</label><input id="loginEmail" type="email" autocomplete="email"></div>
+<div class="actions"><button class="btn primary" id="sendCodeBtn" type="button">ログインリンクとコードを送る</button></div>
+<div class="field" style="margin-top:16px"><label for="loginCode">8桁コード</label><input id="loginCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></div>
+<div class="actions"><button class="btn" id="verifyBtn" type="button">コードでログイン</button></div>
+<p class="msg" id="authMsg" role="status" aria-live="polite"></p>
+</section>
+
+<section id="boardPanel" class="hidden" aria-labelledby="board-title">
+<h2 id="board-title" class="hidden">問い合わせ一覧</h2>
+<div class="counts" id="counts"></div>
+<div class="toolbar">
+<label for="filter">表示</label>
+<select id="filter">
+<option value="all">すべて</option>
+<option value="new">未対応</option>
+<option value="doing">対応中</option>
+<option value="done">完了</option>
+</select>
+<button class="btn" id="reloadBtn" type="button">再読み込み</button>
+<button class="btn" id="exportBtn" type="button">JSONエクスポート</button>
+<button class="btn" id="logoutBtn" type="button">ログアウト</button>
+</div>
+<p class="msg" id="boardMsg" role="status" aria-live="polite"></p>
+<div id="list"></div>
+</section>
+<footer>© ASTROBOY297</footer>
+</main>
+<script>
+const SUPABASE_URL = "https://crrrbxjntvpflfbjdkbp.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNycnJieGpudHZwZmxmYmpka2JwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NjAwODIsImV4cCI6MjExMzAzNjA4Mn0.PPB0fb-d_cEevaRsyEYA_QcWGZmaH4d09_knjoDMCCs";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
+});
+const $ = (id) => document.getElementById(id);
+const STATUS = { new: "未対応", doing: "対応中", done: "完了" };
+const CATEGORY = { question: "質問・感想", pr: "PR・掲載相談", other: "その他" };
+let rows = [];
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function authMsg(t) { $("authMsg").textContent = t; }
+$("sendCodeBtn").addEventListener("click", async () => {
+  const email = $("loginEmail").value.trim();
+  if (!email) { authMsg("メールアドレスを入力してください。"); return; }
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  authMsg(error ? "送信できませんでした。時間をおいて試してください。" : "ログインリンクと8桁コードを送りました。迷惑メールも確認してください。");
+});
+$("verifyBtn").addEventListener("click", async () => {
+  const email = $("loginEmail").value.trim();
+  const token = $("loginCode").value.trim();
+  if (!email || !/^\d{8}$/.test(token)) { authMsg("メールアドレスと8桁コードを入力してください。"); return; }
+  const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  authMsg(error ? "コードを確認できませんでした。期限切れの場合は再送してください。" : "ログインしました。");
+});
+$("logoutBtn").addEventListener("click", async () => { await sb.auth.signOut(); });
+$("reloadBtn").addEventListener("click", load);
+$("filter").addEventListener("change", render);
+$("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "contact-inquiries.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+async function load() {
+  $("boardMsg").textContent = "読み込み中…";
+  const { data, error } = await sb.from("contact_inquiries").select("*").order("created_at", { ascending: false }).limit(500);
+  if (error) {
+    rows = [];
+    $("boardMsg").textContent = "読み込めませんでした。管理者アカウントでログインしているか確認してください。";
+    render();
+    return;
+  }
+  rows = data || [];
+  $("boardMsg").textContent = rows.length ? "" : "問い合わせはまだありません（管理者以外のアカウントでは表示されません）。";
+  render();
+}
+function render() {
+  const c = { new: 0, doing: 0, done: 0 };
+  rows.forEach((r) => { if (c[r.status] != null) c[r.status] += 1; });
+  $("counts").innerHTML = Object.keys(STATUS).map((k) =>
+    '<span class="badge ' + k + '">' + STATUS[k] + " " + c[k] + "件</span>").join("");
+  const f = $("filter").value;
+  const shown = rows.filter((r) => f === "all" || r.status === f);
+  if (!shown.length) { $("list").innerHTML = '<div class="empty">該当する問い合わせはありません。</div>'; return; }
+  $("list").innerHTML = shown.map((r) => {
+    const when = new Date(r.created_at).toLocaleString("ja-JP");
+    const opts = Object.keys(STATUS).map((k) =>
+      '<option value="' + k + '"' + (r.status === k ? " selected" : "") + ">" + STATUS[k] + "</option>").join("");
+    return '<article class="card" data-id="' + esc(r.id) + '">' +
+      '<span class="badge ' + esc(r.status) + '">' + esc(STATUS[r.status] || r.status) + "</span> " +
+      '<span class="badge">' + esc(CATEGORY[r.category] || r.category) + "</span>" +
+      "<h3>" + esc(r.subject) + "</h3>" +
+      '<p class="meta">' + esc(when) + "｜" + esc(r.name) + "｜" +
+      '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + "</a></p>" +
+      '<div class="body">' + esc(r.message) + "</div>" +
+      '<div class="field"><label>管理メモ</label><textarea class="note" maxlength="2000">' + esc(r.admin_note || "") + "</textarea></div>" +
+      '<div class="actions"><select class="status" aria-label="状態">' + opts + "</select>" +
+      '<button class="btn primary save" type="button">保存</button>' +
+      '<button class="btn danger del" type="button">削除</button></div></article>';
+  }).join("");
+  document.querySelectorAll(".card").forEach((card) => {
+    const id = card.dataset.id;
+    card.querySelector(".save").addEventListener("click", async () => {
+      const status = card.querySelector(".status").value;
+      const admin_note = card.querySelector(".note").value.trim() || null;
+      const { error } = await sb.from("contact_inquiries").update({ status, admin_note }).eq("id", id);
+      $("boardMsg").textContent = error ? "保存できませんでした。" : "保存しました。";
+      if (!error) load();
+    });
+    card.querySelector(".del").addEventListener("click", async () => {
+      if (!confirm("この問い合わせを削除しますか？")) return;
+      const { error } = await sb.from("contact_inquiries").delete().eq("id", id);
+      $("boardMsg").textContent = error ? "削除できませんでした。" : "削除しました。";
+      if (!error) load();
+    });
+  });
+}
+async function setUser(user) {
+  $("loginPanel").classList.toggle("hidden", !!user);
+  $("boardPanel").classList.toggle("hidden", !user);
+  if (user) load();
+}
+(async () => {
+  const { data } = await sb.auth.getSession();
+  await setUser(data.session ? data.session.user : null);
+  sb.auth.onAuthStateChange(async (_e, session) => { await setUser(session ? session.user : null); });
+})();
+</script>
+</body>
+</html>
