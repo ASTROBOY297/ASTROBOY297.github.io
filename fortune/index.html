@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="姓名判断・四柱推命・タロット・数秘術など19項目の占い。入力内容はあなたのブラウザ内だけで処理され、サーバーへ送信・保存されません。">
+<meta name="description" content="恋愛相性診断・姓名判断・四柱推命・タロット・数秘術など20項目の占い。入力内容はあなたのブラウザ内だけで処理され、サーバーへ送信・保存されません。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'self'">
 <link rel="icon" href="data:,">
 <title>占い師エージェント｜入力はブラウザ内だけ</title>
@@ -16,6 +16,29 @@
 🔒 <strong>プライバシー：</strong>入力した氏名・生年月日・相談内容は、このページのブラウザ内だけで計算され、サーバーや第三者へ送信されません（外部接続はCSPで禁止）。保存した情報・履歴はあなたの端末のlocalStorageにのみ残り、他の人には見えません。共用端末では履歴を削除してください。占いは娯楽です。
 </p>
 </div>
+<section id="love" style="max-width:48rem;margin:1rem auto 0;padding:0 1rem;font-family:sans-serif">
+<div style="border:2px solid #f9a8c9;background:linear-gradient(160deg,#fff7fa,#fff);border-radius:1.25rem;padding:1.1rem 1rem;box-shadow:0 4px 18px rgba(225,29,99,.12)">
+<h2 style="margin:.1rem 0 .3rem;font-size:1.45rem;color:#be185d">💗 恋愛相性診断</h2>
+<p style="margin:.2rem 0 .9rem;line-height:1.7;font-size:.92rem">気になるあの人との相性を、<strong>姓名判断・数秘術・星座・干支</strong>の4つの視点から診断します。入力はブラウザ内だけで計算され、送信・保存されません🔒</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem">
+<fieldset style="border:1px solid #fbcfe8;border-radius:.9rem;padding:.7rem;margin:0;min-width:0">
+<legend style="font-weight:700;color:#be185d;padding:0 .3rem">🌸 あなた</legend>
+<label style="display:block;font-size:.82rem;margin:.4rem 0">姓<input id="love-a-sei" placeholder="例: 山田" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:.2rem;padding:.55rem;border:1px solid #f9a8c9;border-radius:.6rem;font-size:1rem"></label>
+<label style="display:block;font-size:.82rem;margin:.4rem 0">名<input id="love-a-mei" placeholder="例: 花子" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:.2rem;padding:.55rem;border:1px solid #f9a8c9;border-radius:.6rem;font-size:1rem"></label>
+<label style="display:block;font-size:.82rem;margin:.4rem 0">生年月日<input id="love-a-dob" type="date" style="display:block;width:100%;box-sizing:border-box;margin-top:.2rem;padding:.55rem;border:1px solid #f9a8c9;border-radius:.6rem;font-size:1rem"></label>
+</fieldset>
+<fieldset style="border:1px solid #fbcfe8;border-radius:.9rem;padding:.7rem;margin:0;min-width:0">
+<legend style="font-weight:700;color:#be185d;padding:0 .3rem">💙 お相手</legend>
+<label style="display:block;font-size:.82rem;margin:.4rem 0">姓<input id="love-b-sei" placeholder="例: 鈴木" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:.2rem;padding:.55rem;border:1px solid #f9a8c9;border-radius:.6rem;font-size:1rem"></label>
+<label style="display:block;font-size:.82rem;margin:.4rem 0">名<input id="love-b-mei" placeholder="例: 太郎" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:.2rem;padding:.55rem;border:1px solid #f9a8c9;border-radius:.6rem;font-size:1rem"></label>
+<label style="display:block;font-size:.82rem;margin:.4rem 0">生年月日<input id="love-b-dob" type="date" style="display:block;width:100%;box-sizing:border-box;margin-top:.2rem;padding:.55rem;border:1px solid #f9a8c9;border-radius:.6rem;font-size:1rem"></label>
+</fieldset>
+</div>
+<button type="button" id="love-btn" style="width:100%;margin-top:1rem;padding:.9rem;border:none;border-radius:99px;background:linear-gradient(90deg,#f472b6,#e11d63);color:#fff;font-size:1.1rem;font-weight:800;cursor:pointer">💖 2人の相性を占う</button>
+<div id="love-result" aria-live="polite" style="margin-top:.6rem"></div>
+</div>
+</section>
+<script src="./love.js" defer></script>
 <div data-generated-space-root=""></div>
 <script src="./assets/main-wakc089z.js" type="module"></script>
 </body>
